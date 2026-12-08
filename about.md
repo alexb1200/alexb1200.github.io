@@ -9,7 +9,6 @@ header:
 article_header:
   type: overlay
   background_image:
-    gradient: 'linear-gradient(135deg, rgba(61, 43, 30, .60), rgba(33, 25, 20, .72))'
     src: /duckEdit.jpg
 show_date: true
 
