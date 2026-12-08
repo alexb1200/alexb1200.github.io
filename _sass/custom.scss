@@ -1,0 +1,91 @@
+/* Shared reading palette, based on How to Grow a Tree. The standalone landing page remains unchanged. */
+@if $main-color-1 == #d4a06c {
+  @media screen {
+    :root {
+      color-scheme: dark;
+      --paper: #171512;
+      --page-shell: #181612;
+      --ink: #e4dbca;
+      --muted: #b0a395;
+      --line: #504438;
+      --panel: #191712;
+      --link: #d4a06c;
+      --draw: #e4d4ae;
+      --accent: #d4a06c;
+      --grid: #a39069;
+      --plate: #191712;
+      --cell-copper: #d4a06c;
+      --math-ivory: #e4d4ae;
+      --quiet-ink: #b9ab97;
+    }
+    body { background: #181612; color: #e4dbca; font-family: Georgia, "Times New Roman", serif; }
+    .page__main-inner { background: #181612; }
+    .header:not(.header--light):not(.header--dark) {
+      background: linear-gradient(180deg, #2c2017 0%, #211b15 70%, #181612 100%);
+    }
+    .header > .main {
+      width: 89%; max-width: 1175px; padding: 0; margin: 0 auto;
+      border-bottom: 1px solid rgba(173, 137, 100, .36);
+      align-items: center;
+    }
+    .header__title, .navigation > ul { height: 90px; }
+    .header__brand { min-width: 0; }
+    .header__brand > svg {
+      width: 54px; height: 54px; flex: none; margin-right: 12px;
+      filter: brightness(1.7) saturate(.88);
+    }
+    .header__brand > a {
+      font-size: 23px; line-height: 1.15; letter-spacing: -.035em; color: #f0d9b5;
+    }
+    .header__brand > a:hover, .header__brand > a:focus-visible { color: #e2ab72; }
+    .navigation__item a { font-size: 16px; color: #e4dbca; }
+    .navigation__item a:hover, .navigation__item--active a { color: #d4a06c; }
+    .navigation__item--active::after { border-width: 1px; }
+    .header .search-button {
+      color: #e4dbca; background: transparent;
+      border: 1px solid rgba(173, 137, 100, .48); width: 36px; height: 36px;
+    }
+    .header .search-button:hover, .header .search-button:focus-visible {
+      color: #d4a06c; border-color: #d4a06c;
+    }
+    .article__header h1, .layout--article .article__content h1, .layout--article .article__content h2 {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-weight: 600; letter-spacing: -.025em; line-height: 1.2;
+    }
+    .layout--article .article__content { font-size: 19px; line-height: 1.72; }
+    .article__content a { font-weight: 400; text-underline-offset: 3px; }
+    .article__content code, .article__content pre { font-size: .88em; }
+    .article__content figcaption { font: italic 15px/1.5 Georgia, serif; color: #b9ab97; }
+    .article__info, .footer .site-info {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: .035em;
+    }
+    .article__content blockquote {
+      border-left: 2px solid #504438; color: #b0a395; font-size: 17px;
+    }
+    .article__content .highlight > pre, .article__content figure.highlight > pre {
+      border: 1px solid #504438; border-radius: 0;
+    }
+    .article__content table:not(.rouge-table) th, .article__content table:not(.rouge-table) td {
+      border-width: 0 0 1px; border-color: #504438;
+    }
+    .footer { background: transparent; border-top: 1px solid #504438; }
+    .search-box > input { background-color: #191712; }
+    .search-box > input::placeholder { color: #b0a395; opacity: 1; }
+    @media (max-width: 850px) {
+      .header > .main { width: 89%; flex-wrap: wrap; }
+      .header__brand > svg { width: 40px; height: 40px; margin-right: 6px; }
+      .header__brand > a { font-size: 19px; }
+      .header__title, .navigation > ul { height: 68px; }
+      .navigation__item a { font-size: 14px; }
+      .header .search-button { width: 30px; height: 30px; }
+    }
+    @media (max-width: 600px) {
+      .header > .main { width: 88%; flex-direction: column; align-items: stretch; }
+      .header__title { width: 100%; min-height: 58px; height: auto; margin: 0; }
+      .header__brand > a { font-size: 18px; white-space: normal; }
+      .navigation > ul { height: auto; min-height: 38px; margin-top: 0; }
+      .layout--article .article__content { font-size: 18px; }
+    }
+  }
+}

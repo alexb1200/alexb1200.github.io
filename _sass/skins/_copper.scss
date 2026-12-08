@@ -1,0 +1,74 @@
+///
+// Skin: Copper (adapted from Dark)
+// Author: Tian Qi
+// Email: kitian616@outlook.com
+///
+
+// main colors
+$main-color-1: #d4a06c;
+$text-color-1: #181612;
+
+$main-color-2: #d6a06e;
+$text-color-2: #181612;
+
+$main-color-3: #242019;
+$text-color-3: #e4dbca;
+
+$main-color-theme-light: #181612;
+$main-color-theme-dark: #e4dbca;
+
+// page background
+$background-color: #181612;
+
+// text colors
+$text-color-theme-light-d: #171512;
+$text-color-theme-light: #25221d;
+$text-color-theme-light-l: #665746;
+
+$text-color-theme-dark-d: #e4dbca;
+$text-color-theme-dark: #e4dbca;
+$text-color-theme-dark-l: #b0a395;
+
+$text-color-d:     $text-color-theme-dark-d;
+$text-color:       $text-color-theme-dark;
+$text-color-l:     $text-color-theme-dark-l;
+
+$text-background-color: rgba(#e4dbca, .065);
+
+// header and footer colors
+$header-text-color: $text-color-3;
+$header-background: #2c2017;
+
+$footer-text-color: #b0a395;
+$footer-background: #181612;
+
+// border and shadow colors
+$border-color: #504438;
+$border-color-l: rgba(#504438, .66);
+$decorate-color: rgba(#b0a395, .48);
+$mask-color: rgba(#171512, .97);
+$select-color: rgba(#d4a06c, .38);
+
+// function colors
+$green: #a4c17d;
+$blue: #9ebed8;
+$yellow: #e2ab72;
+$red: #e8a097;
+$text-color-function: #181612;
+
+// logo colors
+$mail-color:       #0072c5;
+$facebook-color:   #4267b2;
+$twitter-color:    #1da1f2;
+$weibo-color:      #e6162d;
+$google-plus-color:#ea4335;
+$telegram-color:   #32afed;
+$medium-color:     #000;
+$zhihu-color:      #0084ff;
+$douban-color:     #42bd56;
+$linkedin-color:   #1074af;
+$github-color:     #000;
+$npm-color:        #fff;
+
+// highlight colors
+// Syntax highlighting selected independently in _config.yml.
