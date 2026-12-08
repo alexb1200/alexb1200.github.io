@@ -1,0 +1,11 @@
+header:
+  - title: Blog
+    url: https://alexb1200.github.io/blog/
+    section: blog
+  - title: Art
+    url: https://alexb1200.github.io/art/
+    section: art
+  - title: About
+    url: https://alexb1200.github.io/about.html
+  - title: Archive
+    url: /archive.html
