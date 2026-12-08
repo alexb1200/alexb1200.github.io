@@ -5,11 +5,11 @@ tags: AI Neurology Art
 mode: immersive
 
 header:
-  background: 'linear-gradient(135deg, rgb(34, 139, 87), rgb(139, 34, 139))'
+  background: 'linear-gradient(135deg, rgb(61, 43, 30), rgb(44, 32, 23))'
 article_header:
   type: overlay
   background_image:
-    gradient: 'linear-gradient(135deg, rgba(34, 139, 87 , .4), rgba(139, 34, 139, .4))'
+    gradient: 'linear-gradient(135deg, rgba(61, 43, 30, .60), rgba(33, 25, 20, .72))'
     src: /duckEdit.jpg
 show_date: true
 
