@@ -16,13 +16,13 @@ show_date: true
 
 ## About me
 
-I've made this as a collection for some thoughts, projects, and ideas. I'm a Senior AI Engineer at Origin and a graduate of Florida International University. I'm fascinated by human perception and cognition so I spend a lot of time studying math, generative art, economics, neurology, and biology. Naturally, this led me to working with AI. An AI suggested that I add this sentence: "I'm also interested in the intersection of technology and technology." So yeah, I guess I like technology too and especially how it changes us and our perception of the world. I've worked a bit with post-quantum encryption too. [Here's my blog](https://alexb1200.github.io/blog) and [Here's my art](https://alexb1200.github.io/art) and [Here's my github](https://github.com/alexb1200).
+I've made this as a collection for some thoughts, projects, and ideas. I'm a Senior AI Engineer at Origin. I'm fascinated by human perception and cognition so I spend a lot of time studying math, generative art, economics, neurology, and biology. Naturally, this led me to working with AI. An AI suggested that I add this sentence: "I'm also interested in the intersection of technology and technology." So yeah, I guess I like technology too and especially how it changes us and our perception of the world. I've worked a bit with post-quantum encryption too. [Here's my blog](https://alexb1200.github.io/blog) and [Here's my art](https://alexb1200.github.io/art) and [Here's my github](https://github.com/alexb1200).
 
 ## Alexander Byrne
 
-Senior AI Engineer @ Origin | Top Secret Clearance
+Senior AI Engineer @ Origin
 
-[Email me](mailto:alex.byrne72@gmail.com)
+[LinkedIn](https://www.linkedin.com/in/alexander-byrne-80337413b/)
 
 I work at the intersection of AI and cybersecurity, both in securing AI systems and using AI to enhance cyber operations. With a background in applied mathematics and expertise in ethical hacking and machine learning, I develop innovative solutions for complex security challenges. My research includes published work on Reinforcement Learning for autonomous systems and Large Language Models.
 
@@ -35,11 +35,7 @@ I thrive on solving complex technical challenges and transitioning research into
 ### Senior AI Engineer – Origin
 *Jan 2026–Present*
 
-At Origin, I develop AI security capabilities for a platform that helps organizations monitor and secure AI agent usage at scale. I designed a novel hierarchical agglomerative, graph-based clustering algorithm that scales linearly in both memory and compute with the number of vertices, adapting to data distribution, biased sampling, and issues inherent to producing kNN graphs from embeddings. This algorithm scales prompt capture to hundreds of millions of prompts while preserving rare and anomalous behavior, and is integrated into our AWS-based platform using Kafka, Kubernetes, Docker, ClickHouse, and PostgreSQL. It enables SOCs to secure agents within organizations and detect dangerous behavior, while giving business leaders and managers visibility into AI usage across their company.
-
-I am responsible for our analysis and annotation pipeline for ingested prompt data and its ultimate quality, reducing the original false positive rate from 99% to under 8%. Designed to scale to near real-time analysis across 100k+ endpoint enterprises, the pipeline incorporates filtering, small language models, and sparse autoencoders (SAEs) for targeted detections, providing the factual basis for our agentic security alert system.
-
-Additionally, I work on our endpoint agent, including governance and rule enforcement of company policy for customers. I've also completed research on red-teaming LLMs, trained small, hyper-fast embedding models, built a user simulation system to produce synthetic validation data, and developed experimental pipelines for analyzing and predicting patterns of user and agent behavior. I rely heavily on coding agents to accelerate my work and consider myself AI-native.
+Senior AI Engineer at Origin, working across our AI security product from backend infrastructure to efficient ML inference to massively scalable clustering algorithms, and how all of it comes together to help businesses understand and secure their AI usage. I designed a clustering algorithm that organizes and searches through huge volumes of AI activity while still catching rare, unusual behavior. From there, my work spans making our models faster and cheaper to run in production, red-teaming LLMs, training fast custom embedding models, and simulating user and agent behavior to test our systems. I rely heavily on AI coding agents in my own work and consider myself AI-native.
 
 ### Principal Investigator – NIRO @ MITRE
 *Jan 2025–Jan 2026*
