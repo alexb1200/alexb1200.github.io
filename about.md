@@ -16,7 +16,7 @@ show_date: true
 
 ## About me
 
-I've made this as a collection for some thoughts, projects, and ideas. I'm a Senior AI Engineer at Origin. I'm fascinated by human perception and cognition so I spend a lot of time studying math, generative art, economics, neurology, and biology. [Here's my blog](https://alexb1200.github.io/blog) and [Here's my art](https://alexb1200.github.io/art) and [Here's my github](https://github.com/alexb1200).
+I've made this as a collection for some thoughts, projects, and ideas. I'm a Senior AI Engineer at Origin. I'm fascinated by human perception and cognition so I spend a lot of time studying math, generative art, economics, neurology, and biology. I work at the intersection of AI and cybersecurity, both in securing AI systems and using AI to enhance cyber operations. I love mentoring and collaborating with other so please feel free to reach out! [Here's my blog](https://alexb1200.github.io/blog) and [Here's my art](https://alexb1200.github.io/art) and [Here's my github](https://github.com/alexb1200).
 
 ## Alexander Byrne
 
