@@ -87,11 +87,3 @@ I initially worked as an assistant to a graduate student working on Multiparty S
 *Jun 2020–Aug 2021*
 
 I developed a novel reinforcement learning algorithm to coordinate a swarm of UAVs on a search mission in a simulated environment. I then extended this work to deep reinforcement learning, implementing the algorithm in TensorFlow 2 and Python. I was published in IEEE SmartComp as first co-author.
-
-## Education
-
-**Florida International University (FIU), Miami, FL**
-
-Bachelor of Science – Computer Science, GPA: 3.3
-
-Graduation Date: January 1, 2023
