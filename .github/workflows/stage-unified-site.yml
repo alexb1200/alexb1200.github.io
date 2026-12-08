@@ -1,0 +1,44 @@
+name: Stage unified site
+on:
+  push:
+    branches: [unified-site]
+    paths:
+      - '.github/workflows/stage-unified-site.yml'
+      - 'tools/import-sections.sh'
+      - 'tools/build-unified-site.sh'
+      - 'tools/check-unified-site.cjs'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: unified-site-staging
+  cancel-in-progress: false
+jobs:
+  import-and-build:
+    if: github.ref == 'refs/heads/unified-site'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: unified-site
+          fetch-depth: 0
+      - name: Import source snapshots on staging branch only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash tools/import-sections.sh
+          git push origin HEAD:unified-site
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.1'
+      - name: Install GitHub Pages build dependencies
+        run: |
+          printf 'source "https://rubygems.org"\ngem "github-pages"\n' > "$RUNNER_TEMP/Gemfile"
+          BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile" bundle install
+      - name: Build and verify separate search scopes
+        run: BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile" bash tools/build-unified-site.sh "$RUNNER_TEMP/unified-site"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unified-site-preview
+          path: ${{ runner.temp }}/unified-site
+          include-hidden-files: true
