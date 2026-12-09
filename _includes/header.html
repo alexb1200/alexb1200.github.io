@@ -11,7 +11,7 @@
           {%- include svg/logo.svg -%}
           <a href="/" aria-label="A collection of Projects. Home">A collection of Projects.</a>
         </div>
-        {%- if site.search.provider -%}
+        {%- if site.search.provider and page.about_ocean != true -%}
           <button class="button button--secondary button--circle search-button js-search-toggle" aria-label="Search {{ site.search_scope | default: 'site' | escape }}" title="Search {{ site.search_scope | default: 'site' | escape }}"><i class="fas fa-search"></i></button>
         {%- endif -%}
       </div>
@@ -30,7 +30,7 @@
               <li class="navigation__item"><a href="{{ _nav_url }}">{%- if _item.title -%}{{ _item.title }}{%- else -%}{{ __return }}{%- endif -%}</a></li>
             {%- endif -%}
           {%- endfor -%}
-          {%- if site.search.provider -%}
+          {%- if site.search.provider and page.about_ocean != true -%}
             <li><button class="button button--secondary button--circle search-button js-search-toggle" aria-label="Search {{ site.search_scope | default: 'site' | escape }}" title="Search {{ site.search_scope | default: 'site' | escape }}"><i class="fas fa-search"></i></button></li>
           {%- endif -%}
         </ul>
