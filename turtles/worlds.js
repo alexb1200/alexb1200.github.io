@@ -57,9 +57,43 @@ function paintWater(q,n,t){
  q.fillStyle='rgba(222,178,120,.13)';for(let y=0;y<H;y+=7)for(let x=0;x<W;x+=7)if(rng(x,y+n.seed)<.14+.12*Math.sin(x*.015+y*.021+t*.16))q.fillRect(x,y,2,2);
 }
 // Original engraved clouds and the four distinct village plates are cached once.
+// Original moving pixel-bloom technique, baked into four reusable ink plates.
+let t=0;
+function prepareRelief(im,k){
+ const gw=84,gh=Math.round(gw*im.height/im.width),mask=document.createElement('canvas'),mc=mask.getContext('2d');mask.width=gw;mask.height=gh;
+ // Average RGBA per tile once, so the dither actually depicts the local ink, including the buildings.
+ mc.drawImage(im,0,0,gw,gh);let pixels=mc.getImageData(0,0,gw,gh).data,cells=[];
+ for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){let n=(j*gw+i)*4,alpha=pixels[n+3]/255;if(alpha<.035)continue;let l=(pixels[n]*.30+pixels[n+1]*.59+pixels[n+2]*.11)/255;cells.push({i,j,u:(i+.5)/gw,v:(j+.5)/gh,rank:hash(i+k*137,j+k*31),a:alpha,l});}
+ const tile=document.createElement('canvas');tile.width=im.width;tile.height=im.height;
+ return {im,cells,gw,gh,mask,mc,maskData:mc.createImageData(gw,gh),tile,tc:tile.getContext('2d'),last:-100};
+}
+function litRelief(o,x,y,w,h,alpha,phase,ctx,refresh=true){
+ if(!o.tile)Object.assign(o,prepareRelief(o.im,Math.floor(phase*100)));
+ // A smoothly changing two-dimensional bloom field, not a left/right wipe or a checkerboard.
+ if(refresh&&t-o.last>.065){o.last=t;let {im,cells,gw,gh,mask,mc,maskData,tile,tc}=o;let clock=t*.43+phase;let data=maskData.data;data.fill(0);
+ let cx1=.50+.34*Math.sin(clock*.71),cy1=.49+.30*Math.cos(clock*.92),cx2=.52+.32*Math.cos(clock*.53+2.2),cy2=.46+.31*Math.sin(clock*.80+1.8);
+ let spread=.13+.095*(.5+.5*Math.sin(clock*.87+1.4)),spread2=spread*spread,bloomWidth2=(.14+.045*Math.cos(clock))**2;let waveLocal=0.30*Math.sin(t*.43+phase),warmLocal=0.22*(.5+.5*Math.sin(t*.36+phase)),waveBloom=.10*Math.tanh(waveLocal),waveLight=.23*Math.max(0,waveLocal);
+ for(let cell of cells){let {i,j,u,v,rank,a,l}=cell;let g1=Math.exp(-((u-cx1)**2+(v-cy1)**2*.70)/spread2);let g2=Math.exp(-((u-cx2)**2+(v-cy2)**2*.65)/bloomWidth2);let curl=.5+.5*Math.sin(u*12+v*8+clock+1.5*Math.sin(v*7-clock*.4));let bloom=smooth((Math.max(g1,g2*.88)+.13*curl+waveBloom+.13*warmLocal-.25)/.52);cell.bloom=bloom;let id=(j*gw+i)*4;data[id+3]=Math.round(255*bloom*.84);}
+ mc.putImageData(maskData,0,0);tc.clearRect(0,0,tile.width,tile.height);tc.globalCompositeOperation='source-over';tc.globalAlpha=1;tc.drawImage(im,0,0);tc.globalCompositeOperation='destination-out';tc.imageSmoothingEnabled=true;tc.drawImage(mask,0,0,tile.width,tile.height);tc.globalCompositeOperation='source-over';
+ let cw=tile.width/gw,ch=tile.height/gh;for(let cell of cells){let {i,j,u,v,rank,a,l,bloom}=cell;if(bloom<.08)continue;let light=clamp(.30+.37*l+waveLight+.25*warmLocal+.17*Math.sin(clock+u*8-v*7),0,1);let density=a*(.16+.46*l+.22*light)*bloom;if(rank>density)continue;tc.globalAlpha=clamp((.27+.48*l+.18*light)*bloom,0,.88);tc.fillStyle=o.shore?(light>.62?'#d7b17e':'#b78653'):(light>.58?'#e5cfaa':'#d59a65');let x0=Math.round(i*cw),y0=Math.round(j*ch);tc.fillRect(x0,y0,Math.round((i+1)*cw)-x0,Math.round((j+1)*ch)-y0);}tc.globalAlpha=1;
+ }
+ ctx.globalAlpha=alpha;ctx.drawImage(o.tile,x,y,w,h);ctx.globalAlpha=1;
+}
+
+function inkPlates(o,k){
+ const frames=[];for(let i=0;i<4;i++){
+ t=i*4.2;o.last=-100;let c=surface(o.im.width,o.im.height),q=c.getContext('2d');litRelief(o,0,0,c.width,c.height,1,k*.19,q,true);frames.push(c);
+ }return frames;
+}
+function paintInk(q,plates,x,y,w,h,opacity,clock){
+ let p=mod(clock*.065,plates.length),i=Math.floor(p),a=smooth(p-i);
+ q.globalAlpha=opacity*(1-a);q.drawImage(plates[i],x,y,w,h);
+ q.globalAlpha=opacity*a;q.drawImage(plates[(i+1)%plates.length],x,y,w,h);q.globalAlpha=1;
+}
+
 function buildScenery(){
- for(let k of [2,4,7,9])settlements.set(k,makeSettlement(k));
- for(let k of [11,13])cloudStamps.push(makeRelief(k,true).im);
+ for(let k of [2,4,7,9]){let o=makeSettlement(k);o.plates=inkPlates(o,k);settlements.set(k,o);}
+ for(let k of [11,13]){let o=makeRelief(k,true);cloudStamps.push(inkPlates(o,k));}
 }
 function paintScenery(q,n,t){
  const mobile=W<650,base=Math.min(W,H),scale=n.kind==='formation'?1:.86;
@@ -70,10 +104,10 @@ function paintScenery(q,n,t){
  const rim=plate.shore,cx=210,cy=135;
  for(let b=0;b<2;b++){q.strokeStyle='rgba(218,171,111,'+(.18-b*.055)+')';q.lineWidth=.8;q.beginPath();let f=1.06+b*.08;
  for(let j=0;j<rim.length;j++){if(rng(j,k+b*5)<.23)continue;let p=rim[j],a=rim[(j+1)%rim.length];q.moveTo(x+(cx+(p[0]-cx)*f)*w/420,y+(cy+(p[1]-cy)*f)*h/250);q.lineTo(x+(cx+(a[0]-cx)*f)*w/420,y+(cy+(a[1]-cy)*f)*h/250);}q.stroke();}
- q.drawImage(plate.im,x,y,w,h);q.restore();}
+ paintInk(q,plate.plates,x,y,w,h,n.desert?.78:.90,t+i*2);q.restore();}
  if(!cloudStamps.length)return;
  for(let i=0;i<(mobile?3:5);i++){const u=rng(n.seed,i+13),v=[.10,.29,.76,.91,.46][i],w=clamp(W*(.15+.08*rng(n.seed,i+43))*scale,100,300),h=w*134/252;
- let x=mod(u*W+t*(3.3+i*.36)+w,W+2*w)-w,y=v*H+9*Math.sin(t*.12+i*2);q.globalAlpha=(.49+.24*rng(n.seed,i+23))*(n.kind==='formation'?1:.82);q.drawImage(cloudStamps[i%2],x,y-h*.5,w,h);}
+ let x=mod(u*W+t*(3.3+i*.36)+w,W+2*w)-w,y=v*H+9*Math.sin(t*.12+i*2);paintInk(q,cloudStamps[i%2],x,y-h*.5,w,h,(.59+.24*rng(n.seed,i+23))*(n.kind==='formation'?1:.88),t+i*3);}
  q.globalAlpha=1;
 }
 // A mask is sampled only on entering a world or changing viewport dimensions.
