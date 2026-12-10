@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2c2017">
+<title>Turtles all the way down</title>
+<meta name="description" content="An endless engraving: worlds inside shells, turtles arranging themselves into words and figures, an ouroboros, and a gold ocean.">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+<style>
+:root{color-scheme:dark;--ivory:#f0d9b5;--ink:#e4cfaa;--muted:#bc9b77;--line:rgba(216,177,121,.29);--gold:#dfa66c;--bg:#211911}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#211911;color:var(--ivory);font-family:Georgia,'Times New Roman',serif;overflow:hidden}a{color:inherit;text-decoration:none}a:hover,a:focus-visible{color:var(--gold)}
+main{width:100%;height:100%;height:100dvh;display:flex;flex-direction:column;padding:0 clamp(12px,4vw,48px);max-width:1900px;margin:auto}
+header{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex:none;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}.brand img{width:28px;height:28px;object-fit:contain;image-rendering:auto}.brand h1{font-weight:400;font-size:clamp(20px,3vw,33px);line-height:1.1;letter-spacing:-.038em;margin:0}
+.small{font:10px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.14em}
+header .small{white-space:nowrap}header .small a{padding-left:12px}
+#stage{position:relative;isolation:isolate;flex:1;min-height:0;margin:17px 0;border:1px solid var(--line);overflow:hidden;background:radial-gradient(ellipse at 40% 40%,#5a402a,#211911);touch-action:none}
+#world{position:absolute;inset:0;display:block;width:100%;height:100%;outline:none;cursor:zoom-in;touch-action:none}
+#world:focus-visible{outline:1px solid var(--gold);outline-offset:-3px}
+.world-legend{position:absolute;pointer-events:none;top:15px;left:17px;right:17px;display:flex;justify-content:space-between;align-items:baseline;gap:14px;color:var(--ink);text-shadow:0 2px 4px #24180f}
+.world-legend span{display:inline-block}.world-legend strong{font:italic 19px Georgia,serif;font-weight:normal;letter-spacing:0;text-transform:none;color:var(--ivory)}
+.world-legend .small{background:#251a1270;padding:7px 9px;border:1px solid #bb905a26}
+#status{position:absolute;pointer-events:none;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;color:var(--ivory);font:italic 16px/1.4 Georgia,serif;text-shadow:0 2px 6px #1c130e;white-space:nowrap}
+footer{padding:0 0 max(16px,env(safe-area-inset-bottom));flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+button{font:14px Georgia,serif;color:var(--ivory);background:#2c2017;border:1px solid var(--line);padding:9px 13px;cursor:pointer;min-height:36px;white-space:nowrap}
+button:hover,button:focus-visible,button[aria-pressed=true]{background:#4a3322;border-color:var(--gold);color:#ffe2b6}
+button:focus-visible{outline:1px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+#zoom-in,#zoom-out{font-size:18px;line-height:1;padding:8px 12px;min-width:40px}
+.hint{font:italic 13px/1.45 Georgia,serif;color:var(--muted);margin:0;text-align:right;max-width:350px}
+@media(max-width:760px){main{padding:0 10px}header{min-height:60px;gap:8px}header .small{font-size:9px}header .small span{display:none}#stage{margin:10px 0}.world-legend{top:9px;left:9px;right:9px}.world-legend strong{font-size:16px}.world-legend .small{font-size:9px;padding:5px 6px}footer{flex-wrap:wrap;gap:9px;padding-bottom:max(10px,env(safe-area-inset-bottom))}.controls{gap:5px}button{font-size:12px;min-height:33px;padding:7px 9px}#zoom-in,#zoom-out{min-width:34px;font-size:16px}.hint{font-size:11px;text-align:left;max-width:none}#status{bottom:12px;font-size:13px;max-width:90%;white-space:normal}}
+@media(max-width:420px){#fullscreen{display:none}.brand img{width:23px;height:23px}}
+@media(prefers-reduced-motion:reduce){#wander{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><img src="/assets/favicon-32x32.png" alt=""><h1>Turtles all the way down</h1></div>
+<div class="small"><span>an endless engraving</span><a href="/">Home</a></div>
+</header>
+<section id="stage" aria-label="Interactive recursive world of engraved turtles, gold water and villages">
+<canvas id="world" tabindex="0" aria-label="Click a turtle to enter its shell. Scroll down to zoom out, or use the controls below."></canvas>
+<div class="world-legend" aria-hidden="true"><span class="small">World <span id="depth">0</span> &nbsp; / &nbsp; <strong id="form">hello</strong></span><span class="small" id="medium">ocean</span></div>
+<div id="status" role="status" aria-live="polite">Loading the engraved plates…</div>
+</section>
+<footer>
+<div class="controls" aria-label="World controls">
+<button id="zoom-out" type="button" aria-label="Zoom out to the containing world" title="Zoom out (−)">−</button>
+<button id="zoom-in" type="button" aria-label="Zoom in to a turtle shell" title="Zoom in (+)">+</button>
+<button id="wander" type="button" aria-pressed="false">Wander</button>
+<button id="pause" type="button" aria-pressed="false">Pause</button>
+<button id="reset" type="button">Home world</button>
+<button id="fullscreen" type="button">Fullscreen</button>
+</div>
+<p class="hint">Click a turtle or scroll in to enter its shell. Scroll out to see what holds the world.</p>
+</footer>
+</main>
+<script src="./artwork.js"></script>
+<script src="./worlds.js"></script>
+</body>
+</html>
