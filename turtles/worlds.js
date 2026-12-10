@@ -3,37 +3,31 @@
 const canvas=document.querySelector('#world'),stage=document.querySelector('#stage'),ctx=canvas.getContext('2d',{alpha:false});
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),TAU=2*Math.PI,mod=(x,n)=>((x%n)+n)%n,lerp=(a,b,p)=>a+(b-a)*p;
 const images={},settlements=new Map(),cloudStamps=[],words=['hello','world','again','why','home','time','within','below','above','dream','return','wonder','still','here','us','form'];
-const shapes=['spiral','tree','fish','star','eye','moon','wave','flower'];
-const cacheLimit=18,thumbs=[];
+const shapes=['spiral','tree','fish','star','eye','moon','wave','flower','turtle'];
+const cacheLimit=24,thumbs=[],proofs=new Map();
 let W=1,H=1,D=1,frame=0,last=0,clock=0,timer=0,transition=null,paused=false,hidden=false,auto=false,autoAt=0,autoStep=0,hover=null,ready=false;
-let world=null,root=null,depthMin=0,depthMax=0,scrollAt=0,resizeTimer=0,sequence=1;
+let shellPlate=null,smallPlate=null,world=null,root=null,depthMin=0,depthMax=0,scrollAt=0,resizeTimer=0,sequence=1;
 const depthEl=document.querySelector('#depth'),formEl=document.querySelector('#form'),status=document.querySelector('#status'),zoomIn=document.querySelector('#zoom-in'),zoomOut=document.querySelector('#zoom-out'),wander=document.querySelector('#wander'),pauseButton=document.querySelector('#pause');
 const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;};
 const rng=(a,b)=>hash(a|0,b|0);
 function setStatus(s){status.textContent=s;}
-function newWorld(depth,seed,kind,form){
- const id=sequence++;let r=rng(seed,37);
- if(!kind)kind=(depth!==0&&mod(depth,5)===4)?'snake':(depth!==0&&mod(depth,5)===3)?'macro':'formation';
- if(!form)form=r<.56?words[Math.floor(rng(seed,91)*words.length)]:shapes[Math.floor(rng(seed,93)*shapes.length)];
- return {id,depth,seed:seed|0,kind,form,desert:rng(seed,49)>.59,parent:null,parentKey:null,children:new Map(),points:[],free:[],layout:null,thumb:null};
+const forms=['hello','within','spiral','tree','world','turtle','fish','again','eye','moon','home','wave','flower','time','wonder','star','here'];
+function template(depth,slot){let k=mod(depth*3+slot,forms.length);return {form:forms[k],seed:1021+k*7919,desert:mod(depth+slot,5)===2||mod(depth+slot,5)===3};}
+function newWorld(depth,seed,kind='formation',form='hello',desert=false){
+ return {id:sequence++,depth,seed:seed|0,kind,form,desert,parent:null,parentKey:null,children:new Map(),points:[],free:[],layout:null,thumb:null};
 }
-function rootWorld(){const n=newWorld(0,19,'formation','hello');n.desert=false;return n;}
+function rootWorld(){return newWorld(0,1021,'formation','hello',false);}
 function childOf(parent,key){
  key=String(key);if(parent.children.has(key))return parent.children.get(key);
- let h=key==='center'?91:parseInt(key,10)+113;
- let seed=Math.floor(rng(parent.seed,h)*2147483000)|0;
- const n=newWorld(parent.depth+1,seed);
- n.parent=parent;n.parentKey=key;parent.children.set(key,n);
- return n;
+ const slot=key==='center'?0:mod(Number(key)||0,forms.length),a=template(parent.depth+1,slot);
+ const n=newWorld(parent.depth+1,a.seed,'formation',a.form,a.desert);
+ n.parent=parent;n.parentKey=key;parent.children.set(key,n);return n;
 }
 function ancestorOf(n){
  if(n.parent)return n.parent;
- const depth=n.depth-1,seed=Math.floor(rng(n.seed,761)*2147483000)|0;
- const kind=mod(-depth,4)===1?'snake':mod(-depth,4)===2?'macro':'formation';
- const p=newWorld(depth,seed,kind,kind==='formation'?(mod(-depth,2)?'again':'spiral'):undefined);
- if(depth===-1)p.desert=false;if(depth===-2)p.desert=true;
- prepare(p);
- const key=kind==='formation'?String(centerIndex(p)):'center';
+ const depth=n.depth-1,kind=mod(-depth,4)===1?'macro':mod(-depth,4)===3?'snake':'formation';
+ const a=template(depth,0),p=newWorld(depth,a.seed,kind,kind==='formation'?'turtle':kind==='macro'?'turtle':'ouroboros',mod(-depth,4)===2);
+ prepare(p);const key=kind==='formation'?String(centerIndex(p)):'center';
  p.children.set(key,n);n.parent=p;n.parentKey=key;return p;
 }
 function setThumb(n,shot){
@@ -87,7 +81,8 @@ function maskShape(q,form){
  q.save();q.translate(x,y);q.scale(s,s);q.fillStyle='white';q.strokeStyle='white';q.lineCap='round';q.lineJoin='round';q.lineWidth=.075;
  const stroke=(f)=>{q.beginPath();f();q.stroke();};
  const line=(a,b)=>{q.moveTo(...a);q.lineTo(...b);};
- if(form==='spiral'){q.lineWidth=.075;stroke(()=>{for(let i=0;i<=260;i++){let a=i/260*TAU*2.4,r=.015+.43*i/260,x=Math.cos(a)*r,y=Math.sin(a)*r;i?q.lineTo(x,y):q.moveTo(x,y);}});}
+ if(form==='turtle'){q.lineWidth=.065;stroke(()=>{q.ellipse(0,.02,.34,.35,0,0,TAU);});q.beginPath();q.ellipse(0,-.405,.075,.075,0,0,TAU);q.fill();for(let side of [-1,1]){q.save();q.translate(side*.36,-.18);q.rotate(side*.53);q.beginPath();q.ellipse(0,0,.10,.055,0,0,TAU);q.fill();q.restore();q.save();q.translate(side*.30,.29);q.rotate(-side*.45);q.beginPath();q.ellipse(0,0,.075,.045,0,0,TAU);q.fill();q.restore();}q.beginPath();q.moveTo(-.04,.37);q.lineTo(.04,.37);q.lineTo(0,.45);q.closePath();q.fill();q.lineWidth=.036;stroke(()=>{for(let i=0;i<6;i++){let a=i*TAU/6;q.moveTo(Math.cos(a)*.09,Math.sin(a)*.09+.02);q.lineTo(Math.cos(a)*.30,Math.sin(a)*.30+.02);}q.ellipse(0,.02,.13,.13,0,0,TAU);});}
+ else if(form==='spiral'){q.lineWidth=.075;stroke(()=>{for(let i=0;i<=260;i++){let a=i/260*TAU*2.4,r=.015+.43*i/260,x=Math.cos(a)*r,y=Math.sin(a)*r;i?q.lineTo(x,y):q.moveTo(x,y);}});}
  else if(form==='tree'){function branch(x,y,a,l,d){let xx=x+l*Math.cos(a),yy=y+l*Math.sin(a);q.lineWidth=.024+d*.011;stroke(()=>line([x,y],[xx,yy]));if(d){branch(xx,yy,a-.45,l*.72,d-1);branch(xx,yy,a+.45,l*.72,d-1);if(d>2)branch(xx,yy,a+.05,l*.60,d-1);}}branch(0,.44,-Math.PI/2,.31,4);}
  else if(form==='fish'){q.beginPath();q.ellipse(-.06,0,.29,.18,0,0,TAU);q.fill();q.beginPath();q.moveTo(.18,0);q.lineTo(.46,-.24);q.lineTo(.46,.24);q.closePath();q.fill();q.globalCompositeOperation='destination-out';q.beginPath();q.arc(-.20,-.045,.04,0,TAU);q.fill();}
  else if(form==='star'){q.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2?.18:.44;let px=Math.cos(a)*r,py=Math.sin(a)*r;i?q.lineTo(px,py):q.moveTo(px,py);}q.closePath();q.fill();}
@@ -109,40 +104,71 @@ function prepare(n){
    pts=[];for(let y=spacing*.6,row=0;y<H;y+=spacing*.87,row++)for(let x=spacing*.5+(row%2)*spacing*.5;x<W;x+=spacing){let ix=Math.min(m.width-1,Math.floor(x)),iy=Math.min(m.height-1,Math.floor(y));if(pixels[(iy*m.width+ix)*4+3]>145)pts.push([x,y]);}
    if(pts.length<=420)break;spacing*=1.15;
   }
-  n.size=spacing*1.10;
+  n.size=spacing*1.02;
   n.points=pts.map(([x,y],i)=>({x:x+(rng(i,n.seed)-.5)*spacing*.11,y:y+(rng(i+7,n.seed)-.5)*spacing*.11,phase:rng(i,n.seed+3)*TAU,angle:rng(i,n.seed+17)*TAU,speed:.7+rng(i,n.seed+41)*.6,scale:.9+rng(i,n.seed+51)*.2,ink:rng(i,n.seed+61)>.88?'copper':'ivory',alpha:.83+rng(i,n.seed+79)*.15}));
   if(!n.points.length)n.points=[{x:W*.5,y:H*.5,phase:0,angle:0,speed:1,scale:1,ink:'ivory',alpha:.95}];
  }else n.size=clamp(W/42,15,25);
  for(let i=0;i<(n.kind==='formation'?Math.round(clamp(W*H/45000,8,25)):12);i++)n.free.push({u:rng(n.seed,i+111),v:rng(n.seed,i+211),phase:rng(n.seed,i+311)*TAU,scale:.8+rng(n.seed,i+411)*.48,ink:rng(n.seed,i+511)>.68?'ivory':'copper',alpha:.58+rng(n.seed,i+611)*.2,speed:.7+rng(n.seed,i+711)*.6});
 }
 function pose(n,i,t){
- if(i<n.points.length){let a=n.points[i],p=a.phase,d=n.size*.15;return {x:a.x+d*Math.sin(t*.65*a.speed+p),y:a.y+d*Math.cos(t*.54*a.speed+p*1.4),angle:a.angle+.27*Math.sin(t*.2+p),s:n.size*a.scale,frame:Math.floor(mod(t*.65*a.speed+p/TAU,1)*16),ink:a.ink,alpha:a.alpha};}
+ if(i<n.points.length){let a=n.points[i],p=a.phase,d=n.size*.10;return {x:a.x+d*Math.sin(t*.65*a.speed+p),y:a.y+d*Math.cos(t*.54*a.speed+p*1.4),angle:.15*Math.sin(t*.22+p)+.25*Math.sin(a.angle),s:n.size*a.scale,frame:Math.floor(mod(t*.65*a.speed+p/TAU,1)*16),ink:a.ink,alpha:a.alpha};}
  const a=n.free[i-n.points.length];if(!a)return null;
  const pad=32,span=W+2*pad,x=mod(a.u*W+t*(5+a.speed*5)+pad,span)-pad;
  const y=mod(a.v*H+Math.sin(t*.10+a.phase)*H*.045+H,H);
  return {x,y,angle:.36*Math.cos(t*.10+a.phase)+.16*Math.sin(t*.16+a.phase),s:n.size*a.scale*1.12,frame:Math.floor(mod(t*.64*a.speed+a.phase/TAU,1)*16),ink:a.ink,alpha:a.alpha};
 }
 function centerIndex(n){let i=0,d=Infinity;for(let j=0;j<n.points.length;j++){let a=n.points[j],v=Math.hypot(a.x-W*.5,a.y-H*.49);if(v<d){d=v;i=j;}}return i;}
-function drawTurtle(q,a){let im=images[a.ink];if(!im)return;q.save();q.translate(a.x,a.y);q.rotate(a.angle);q.globalAlpha=a.alpha;q.drawImage(im,a.frame*128,0,128,128,-a.s/2,-a.s/2,a.s,a.s);q.restore();}
+function makeShellPlate(){
+ // The identical original engraving is used at all scales. Remove only its
+ // old L-system insert; the real descendant occupies that opening.
+ const c=surface(910,904),q=c.getContext('2d');q.drawImage(images['reveal-composite'],0,0);
+ q.globalCompositeOperation='destination-out';q.beginPath();q.arc(455,472,330,0,TAU);q.fill();q.globalCompositeOperation='source-over';shellPlate=c;
+ smallPlate=surface(128,127);smallPlate.getContext('2d').drawImage(c,0,0,128,127);
+}
 function portalPose(n,key,t){
- if(n.kind!=='formation')return {x:W*.5,y:H*.49,r:Math.min(W,H)*(n.kind==='snake'?.293:.275),angle:0,kind:n.kind};
- let i=Math.max(0,Math.min(n.points.length+n.free.length-1,Number(key)||0)),a=pose(n,i,t);return {x:a.x,y:a.y,r:Math.max(3,a.s*.315),angle:a.angle+Math.PI/2,kind:'turtle'};
+ if(key==='center'||n.kind==='macro')return {x:W*.5,y:H*.49,r:Math.min(W,H)*(n.kind==='snake'?.293:.275),angle:0,kind:n.kind};
+ let i=Math.max(0,Math.min(n.points.length+n.free.length-1,Number(key)||0)),a=pose(n,i,t);return {x:a.x,y:a.y,r:Math.max(3,a.s*329/910),angle:a.angle+Math.PI/2,kind:'turtle'};
 }
-function chooseKey(n,x,y,t){if(n.kind!=='formation')return 'center';let min=Infinity,idx=0;for(let i=0;i<n.points.length+n.free.length;i++){let a=pose(n,i,t),d=Math.hypot(a.x-x,a.y-y);if(d<min){min=d;idx=i;}}return String(idx);}
-function disk(q,im,r){
- if(!im)return;
+function chooseKey(n,x,y,t){
+ if(n.kind==='macro'||n.kind==='snake')return 'center';
+ let min=Infinity,idx=0;for(let i=0;i<n.points.length+n.free.length;i++){let a=pose(n,i,t);if(a.x<5||a.y<5||a.x>W-5||a.y>H-5)continue;let d=Math.hypot(a.x-x,a.y-y);if(d<min){min=d;idx=i;}}return String(idx);
+}
+function portalScale(r){return 2*r*.94/Math.hypot(W,H);}
+function disk(q,im,r,desert=false){
  q.save();q.beginPath();q.arc(0,0,r,0,TAU);q.clip();
- // The complete child viewport sits inside the circle, with its own water
- // extended to fill the margins. The final zoom therefore matches the child.
- q.drawImage(im,-r,-r,2*r,2*r);
- let s=2*r/Math.hypot(W,H);q.drawImage(im,-W*s/2,-H*s/2,W*s,H*s);
+ q.fillStyle=desert?'#8d5b31':'#4a3322';q.fillRect(-r,-r,2*r,2*r);
+ if(im){
+  // Mirror only the margins. The central rectangle is a single, undistorted
+  // world, and the zoom ends at precisely its four edges.
+  let s=portalScale(r),w=W*s,h=H*s;
+  for(let j=-Math.ceil(r/h);j<=Math.ceil(r/h);j++)for(let i=-Math.ceil(r/w);i<=Math.ceil(r/w);i++){
+   if(i===0&&j===0)continue;q.save();q.translate(i*w,j*h);q.scale(i%2?-1:1,j%2?-1:1);q.drawImage(im,-w/2,-h/2,w,h);q.restore();
+  }
+  q.drawImage(im,-w/2,-h/2,w,h);
+ }
  q.restore();
- q.strokeStyle='rgba(231,184,123,.72)';q.lineWidth=Math.max(.4,r*.006);q.beginPath();q.arc(0,0,r,0,TAU);q.stroke();
 }
-function largeTurtle(q,p,im){
- const art=images['reveal-composite'];if(!art)return;
- q.save();q.translate(p.x,p.y);q.rotate(p.angle||0);let s=p.r/329;q.scale(s,s);q.drawImage(art,-455,-472,910,904);q.restore();
- if(im){q.save();q.translate(p.x,p.y);disk(q,im,p.r*.985);q.restore();}
+function largeTurtle(q,p,im,desert=false,detail=true){
+ q.save();q.translate(p.x,p.y);disk(q,im,p.r,desert);
+ q.rotate(p.angle||0);let s=p.r/329;q.scale(s,s);q.drawImage(detail?shellPlate:smallPlate,-455,-472,910,904);q.restore();
+}
+function proofFor(n,key){
+ const attached=n.children.get(String(key));if(attached?.thumb)return attached.thumb;
+ const t=attached||template(n.depth+1,key==='center'?0:mod(Number(key)||0,forms.length)),id=t.form+'|'+t.desert+'|'+W+'x'+H;
+ if(proofs.has(id))return proofs.get(id);
+ // A reduced proof of the same formation and palette, not a replacement icon.
+ const model=attached||newWorld(n.depth+1,t.seed,'formation',t.form,t.desert);prepare(model);
+ const c=surface(160,160*H/W),q=c.getContext('2d');q.scale(c.width/W,c.height/H);
+ const g=q.createRadialGradient(W*.45,H*.4,0,W*.5,H*.5,Math.hypot(W,H)*.7);
+ g.addColorStop(0,t.desert?'#a46d3a':'#725039');g.addColorStop(1,t.desert?'#51341e':'#302219');q.fillStyle=g;q.fillRect(0,0,W,H);
+ for(let i=0;i<model.points.length;i++){let a=model.points[i];q.fillStyle='#e4c18e';q.beginPath();q.arc(a.x,a.y,model.size*.39,0,TAU);q.fill();}
+ proofs.set(id,c);return c;
+}
+function drawTurtle(q,n,i,t,detail=false,override=null){
+ const a=pose(n,i,t);if(!a)return;const p=portalPose(n,String(i),t);
+ // Tiny proofs are drawn inside every shell, including the free swimmers.
+ const im=override||proofFor(n,String(i));q.save();q.globalAlpha=a.alpha;
+ largeTurtle(q,p,im,false,detail);q.restore();
 }
 // An original engraved ouroboros, drawn once as a textured copper plate.
 function makeSnake(){
@@ -178,61 +204,66 @@ function makeSnake(){
  return c;
 }
 let snakeArt=null;
-function drawSnake(q,p,im){if(!snakeArt)return;q.save();q.translate(p.x,p.y);let s=p.r/251;q.drawImage(snakeArt,-450*s,-450*s,900*s,900*s);if(im)disk(q,im,p.r);q.restore();}
-function render(n,t,target,withPreview=true){
+function drawSnake(q,p,im,n){
+ if(!snakeArt)return;q.save();q.translate(p.x,p.y);disk(q,im,p.r,n.desert);
+ let s=p.r/251;q.drawImage(snakeArt,-450*s,-450*s,900*s,900*s);
+ // The scales resolve into the same little engraved turtles.
+ for(let i=0;i<82;i++){let a=-Math.PI/2+.36+i/81*(TAU-.64);for(let j=0;j<2;j++){
+ let r=(301+j*24)*s,piece={x:Math.cos(a)*r,y:Math.sin(a)*r,r:Math.max(1,9*s),angle:a+Math.PI};largeTurtle(q,piece,null,n.desert,false);
+ }}q.restore();
+}
+function render(n,t,target,withPreview=true,skip=null,override=null){
  prepare(n);const q=target.getContext('2d');q.setTransform(D,0,0,D,0,0);paintWater(q,n,t);paintScenery(q,n,t);
- for(let i=n.points.length;i<n.points.length+n.free.length;i++)drawTurtle(q,pose(n,i,t));
+ for(let i=n.points.length;i<n.points.length+n.free.length;i++)if(String(i)!==skip)drawTurtle(q,n,i,t);
  if(n.kind==='formation'){
-  for(let i=0;i<n.points.length;i++)drawTurtle(q,pose(n,i,t));
- }else{
-  const p=portalPose(n,'center',t),child=n.children.get('center'),im=withPreview?child?.thumb:null;
-  if(n.kind==='snake')drawSnake(q,p,im);else largeTurtle(q,p,im);
+  for(let i=0;i<n.points.length;i++)if(String(i)!==skip)drawTurtle(q,n,i,t);
+ }else if(skip!=='center'){
+  const p=portalPose(n,'center',t),child=n.children.get('center'),im=override||(withPreview?child?.thumb:null)||proofFor(n,'center');
+  if(n.kind==='snake')drawSnake(q,p,im,n);else largeTurtle(q,p,im,child?.desert);
  }
 }
-function shot(n,t,preview=true){let c=surface(canvas.width,canvas.height);render(n,t,c,preview);return c;}
+function shot(n,t,preview=true,skip=null){let c=surface(canvas.width,canvas.height);render(n,t,c,preview,skip);return c;}
 function preparePreview(n){if(n.kind==='formation')return;const child=childOf(n,'center');if(!child.thumb)setThumb(child,shot(child,clock,false));}
 function enter(n){world=n;prepare(n);preparePreview(n);depthMin=Math.min(depthMin,n.depth);depthMax=Math.max(depthMax,n.depth);depthEl.textContent=(n.depth>0?'+':'')+n.depth;formEl.textContent=n.kind==='snake'?'ouroboros':n.kind==='macro'?'turtle':n.form;document.querySelector('#medium').textContent=n.desert?'desert':'ocean';hover=null;setStatus('');}
 function begin(parent,child,key,direction){
  if(transition||!ready)return;
  prepare(parent);prepare(child);preparePreview(child);
  const childShot=shot(child,clock,true);setThumb(child,childShot);
- if(parent.kind!=='formation'&&key==='center')parent.children.set('center',child);
- const parentShot=shot(parent,clock,true);setThumb(parent,parentShot);
+ const parentShot=shot(parent,clock,true,key);
  const p=portalPose(parent,key,clock);
- transition={parent,child,key,direction,parentShot,childShot,p,started:performance.now(),duration:motion.matches?0:1700};
- setStatus(direction==='in'?'Into the shell':'Pulling back');updateControls();
+ transition={parent,child,key,direction,parentShot,childShot,p,started:performance.now(),duration:motion.matches?0:2300};
+ setStatus('');updateControls();
  if(motion.matches)finishTransition();else schedule();
 }
 function goIn(x=W*.5,y=H*.49){if(!ready||transition)return;const key=chooseKey(world,x,y,clock);begin(world,childOf(world,key),key,'in');}
 function goOut(){if(!ready||transition)return;const parent=ancestorOf(world);begin(parent,world,world.parentKey,'out');}
 function finishTransition(){
- if(!transition)return;const a=transition;transition=null;enter(a.direction==='in'?a.child:a.parent);updateControls();render(world,clock,canvas,true);autoAt=performance.now()+6500;
+ if(!transition)return;const a=transition;transition=null;enter(a.direction==='in'?a.child:a.parent);updateControls();render(world,clock,canvas,true);autoAt=performance.now()+7500;
 }
 function drawTransition(now){
  const a=transition;if(!a)return;let v=clamp((now-a.started)/Math.max(1,a.duration),0,1),p=a.direction==='in'?v:1-v;
  if(v>=1){finishTransition();return;}
- const k=smooth(p),maxScale=Math.hypot(W,H)/(2*a.p.r)*1.035,scale=Math.exp(Math.log(maxScale)*k),cx=lerp(W*.5,a.p.x,smooth(Math.min(1,p*1.9))),cy=lerp(H*.5,a.p.y,smooth(Math.min(1,p*1.9)));
+ const k=smooth(p),maxScale=1/portalScale(a.p.r),scale=Math.exp(Math.log(maxScale)*k);
+ // Camera and child rectangle share one affine transform. No crossfade,
+ // icon substitution, or different composition at the zoom boundary.
+ const cx=clamp(lerp(W*.5,a.p.x,k),W/(2*scale),W-W/(2*scale)),cy=clamp(lerp(H*.5,a.p.y,k),H/(2*scale),H-H/(2*scale));
  ctx.setTransform(D,0,0,D,0,0);ctx.fillStyle='#2c2017';ctx.fillRect(0,0,W,H);
  ctx.save();ctx.translate(W*.5,H*.5);ctx.scale(scale,scale);ctx.translate(-cx,-cy);ctx.drawImage(a.parentShot,0,0,W,H);
- // Replace the enlarged sprite by the original full-resolution engraving.
- if(a.p.kind==='turtle'){let alpha=smooth((scale-1.4)/3.4);ctx.globalAlpha=alpha;largeTurtle(ctx,a.p,a.childShot);ctx.globalAlpha=1;}
- else{ctx.save();ctx.translate(a.p.x,a.p.y);disk(ctx,a.childShot,a.p.r);ctx.restore();}
+ if(a.p.kind==='snake')drawSnake(ctx,a.p,a.childShot,a.parent);else largeTurtle(ctx,a.p,a.childShot,a.child.desert,true);
  ctx.restore();
- // Match the complete child viewport exactly at the end of the continuous zoom.
- const fade=smooth((p-.85)/.15);if(fade>0){ctx.globalAlpha=fade;ctx.drawImage(a.childShot,0,0,W,H);ctx.globalAlpha=1;}
 }
 function updateControls(){zoomIn.disabled=zoomOut.disabled=!ready||!!transition;wander.setAttribute('aria-pressed',String(auto));wander.textContent=auto?'Stop wandering':'Wander';pauseButton.setAttribute('aria-pressed',String(paused));pauseButton.textContent=paused?'Resume':'Pause';}
 function drawHover(){if(!hover||transition||world.kind!=='formation')return;const p=pose(world,Number(hover),clock);if(!p)return;ctx.setTransform(D,0,0,D,0,0);ctx.beginPath();ctx.arc(p.x,p.y,p.s*.67,0,TAU);ctx.strokeStyle='rgba(240,202,143,.65)';ctx.lineWidth=1;ctx.stroke();}
 function resize(){
  let r=stage.getBoundingClientRect();W=Math.max(1,Math.round(r.width));H=Math.max(1,Math.round(r.height));D=Math.min(1.35,devicePixelRatio||1,1600/W,1000/H);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);const ratio=Math.min(.5,960/W,540/H);water.width=Math.max(1,Math.round(W*ratio));water.height=Math.max(1,Math.round(H*ratio));
  if(transition)finishTransition();
- if(world){prepare(world);preparePreview(world);render(world,clock,canvas,true);}
+ proofs.clear();for(const n of thumbs)n.thumb=null;thumbs.length=0;if(world){prepare(world);preparePreview(world);render(world,clock,canvas,true);}
 }
 function canRun(){return ready&&!hidden&&!document.hidden&&(!paused||!!transition)&&(!motion.matches||!!transition);}
 function schedule(){if(!canRun()||timer)return;timer=setTimeout(tick,50);}
 function stop(){clearTimeout(timer);timer=0;last=0;}
 function tick(){
- timer=0;if(!canRun()){last=0;return;}let now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):.05;last=now;clock+=dt*.9;
+ timer=0;if(!canRun()){last=0;return;}let now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):.05;last=now;if(!transition)clock+=dt*.9;
  if(transition)drawTransition(now);else{render(world,clock,canvas,true);drawHover();if(auto&&!paused&&now>=autoAt){const pattern=['out','out','in','in','in','out','in','out'];let dir=pattern[autoStep++%pattern.length];if(dir==='out')goOut();else{let a=rng(world.seed,autoStep+700);goIn(W*(.25+.50*a),H*.49);}}}
  frame++;schedule();
 }
@@ -256,5 +287,5 @@ motion.addEventListener('change',()=>{if(motion.matches){auto=false;if(transitio
 new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(resize,120);}).observe(stage);
 window.turtles={get depth(){return world?.depth},get form(){return world?.form},get kind(){return world?.kind},get running(){return !!timer},get frames(){return frame},get renderer(){return program?'WebGL wash + Canvas sprites':'Canvas fallback'},get count(){return world?world.points.length+world.free.length:0},get transition(){return !!transition},zoomIn:goIn,zoomOut:goOut};
 updateControls();resize();initGL();setStatus('Loading the engraved plates…');
-Promise.all(Object.keys(ART_ASSETS).map(load)).then(()=>{buildScenery();snakeArt=makeSnake();root=rootWorld();enter(root);ready=true;updateControls();render(world,clock,canvas,true);schedule();}).catch(e=>{console.error(e);setStatus('The artwork could not be loaded. Refresh to try again.');});
+Promise.all(Object.keys(ART_ASSETS).map(load)).then(()=>{buildScenery();makeShellPlate();snakeArt=makeSnake();root=rootWorld();enter(root);ready=true;updateControls();render(world,clock,canvas,true);schedule();}).catch(e=>{console.error(e);setStatus('The artwork could not be loaded. Refresh to try again.');});
 })();
