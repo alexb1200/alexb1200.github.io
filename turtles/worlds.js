@@ -133,11 +133,11 @@ function prepare(n){
  if(n.kind==='formation'){
   const m=surface(W,H),q=m.getContext('2d',{willReadFrequently:true});
   if(shapes.includes(n.form))maskShape(q,n.form);
-  else{let font=Math.min(H*.64,W*.54);q.font='bold '+font+'px Georgia';font*=Math.min(1,W*.83/Math.max(1,q.measureText(n.form).width));q.font='bold '+font+'px Georgia';q.fillStyle='white';q.textAlign='center';q.textBaseline='middle';q.fillText(n.form,W*.5,H*.49);}
+  else{let font=Math.min(H*.77,W*.70);q.font='bold '+font+'px Georgia';font*=Math.min(1,W*.83/Math.max(1,q.measureText(n.form).width));q.font='bold '+font+'px Georgia';q.fillStyle='white';q.textAlign='center';q.textBaseline='middle';q.fillText(n.form,W*.5,H*.49);}
   const pixels=q.getImageData(0,0,m.width,m.height).data;let spacing=clamp(W/47,12,24),pts;
   for(let attempt=0;attempt<6;attempt++){
    pts=[];for(let y=spacing*.6,row=0;y<H;y+=spacing*.87,row++)for(let x=spacing*.5+(row%2)*spacing*.5;x<W;x+=spacing){let ix=Math.min(m.width-1,Math.floor(x)),iy=Math.min(m.height-1,Math.floor(y));if(pixels[(iy*m.width+ix)*4+3]>145)pts.push([x,y]);}
-   if(pts.length<=420)break;spacing*=1.15;
+   if(pts.length<=480)break;spacing*=1.15;
   }
   n.size=spacing*1.02;
   n.points=pts.map(([x,y],i)=>({x:x+(rng(i,n.seed)-.5)*spacing*.11,y:y+(rng(i+7,n.seed)-.5)*spacing*.11,phase:rng(i,n.seed+3)*TAU,angle:rng(i,n.seed+17)*TAU,speed:.7+rng(i,n.seed+41)*.6,scale:.9+rng(i,n.seed+51)*.2,ink:rng(i,n.seed+61)>.88?'copper':'ivory',alpha:.83+rng(i,n.seed+79)*.15}));
@@ -156,10 +156,10 @@ function centerIndex(n){let i=0,d=Infinity;for(let j=0;j<n.points.length;j++){le
 function makeShellPlate(){
  // The identical original engraving is used at all scales. Remove only its
  // old L-system insert; the real descendant occupies that opening.
- const c=surface(910,904),q=c.getContext('2d');q.drawImage(images['reveal-composite'],0,0);
+ const c=surface(910,904),q=c.getContext('2d');q.filter='brightness(1.16)';q.drawImage(images['reveal-composite'],0,0);q.filter='none';
  q.globalCompositeOperation='destination-out';q.beginPath();q.arc(455,472,330,0,TAU);q.fill();q.globalCompositeOperation='source-over';
  // Reinforce the fine original rim so the same engraving reads at small scales.
- for(const [radius,width,alpha] of [[363,4,.82],[330,3,.72],[348,1.3,.55]]){q.beginPath();q.arc(455,472,radius,0,TAU);q.lineWidth=width;q.strokeStyle='rgba(239,206,155,'+alpha+')';q.stroke();}shellPlate=c;
+ for(const [radius,width,alpha] of [[363,8,.88],[330,5,.76],[348,1.8,.55]]){q.beginPath();q.arc(455,472,radius,0,TAU);q.lineWidth=width;q.strokeStyle='rgba(239,206,155,'+alpha+')';q.stroke();}shellPlate=c;
  smallPlate=surface(128,127);smallPlate.getContext('2d').drawImage(c,0,0,128,127);
 }
 function portalPose(n,key,t){
