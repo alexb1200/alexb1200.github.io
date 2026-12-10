@@ -47,7 +47,7 @@ body { background:#302218; }
 @media(prefers-reduced-motion:reduce) { #about-ocean-toggle { display:none; } }
 @media print { .about-ocean,#about-ocean-toggle { display:none!important; } .about-panel { color:#111; background:white; box-shadow:none; border:0; padding:0; } .about-panel h2,.about-panel h3,.about-panel a { color:#111; } }
 </style>
-<iframe class="about-ocean" id="about-ocean" src="/assets/about-ocean.html?v=2" title="Decorative ocean animation" aria-hidden="true" tabindex="-1"></iframe>
+<iframe class="about-ocean" id="about-ocean" src="/assets/about-ocean.html?v=3" title="Decorative ocean animation" aria-hidden="true" tabindex="-1"></iframe>
 <button id="about-ocean-toggle" type="button" aria-pressed="false">Pause background</button>
 <script>
 (function(){var frame=document.getElementById('about-ocean'),button=document.getElementById('about-ocean-toggle'),paused=false;
