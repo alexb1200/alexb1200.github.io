@@ -60,7 +60,7 @@ function initWater(){
   float warm=pow(.5+.5*sin(6.2831853*u-3.*b-time*.14),6.);
   col=mix(col,vec3(.63,.397,.195),.20*warm);
   // Sparse ordered ink dots in the same logarithmic coordinate system.
-  float angular=b*36./(2.*PI),radial=u*22.;
+  float angular=b*40./(2.*PI),radial=u*24.;
   vec2 ij=floor(vec2(angular,radial));float rank=mod(ij.x*3.+ij.y*5.,8.)/8.;
   vec2 st=fract(vec2(angular,radial));
   float dotInk=step(st.x,.38)*step(st.y,.38)*step(rank,.18+.16*swell);
