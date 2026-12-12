@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#211911"><title>Turtles · a study in scale</title><link rel="icon" href="/assets/favicon.ico">
+<style>
+:root{color-scheme:dark;--ink:#ead2ad;--muted:#ae9476;--line:#c7a17640}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#261b13;color:var(--ink);font-family:Georgia,serif}#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(ellipse,#523821,#261b13)}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#water{opacity:0}#ink{z-index:1}header,footer{position:absolute;z-index:3;left:clamp(14px,3vw,42px);right:clamp(14px,3vw,42px);display:flex;justify-content:space-between;align-items:center;gap:16px;pointer-events:none}header{top:20px}footer{bottom:20px}header>* ,footer>*{pointer-events:auto}h1{font-size:clamp(19px,3vw,31px);font-weight:normal;letter-spacing:-.035em;margin:0;text-shadow:0 1px 10px #1c130c}p{margin:5px 0 0;font:11px ui-monospace,monospace;color:var(--muted);letter-spacing:.06em}a{color:var(--muted);font-size:13px;text-decoration:none}a:hover{color:var(--ink)}.controls{display:flex;gap:6px;flex-wrap:wrap}button{background:#211911d9;color:var(--ink);font:14px Georgia,serif;border:1px solid var(--line);padding:9px 13px;cursor:pointer}button:hover,button:focus-visible,button[aria-pressed=true]{background:#513722;border-color:#cea46e}button:focus-visible{outline:2px solid #d8b98c;outline-offset:2px}#hint{text-align:right;max-width:260px;text-shadow:0 1px 8px #211911}#status{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;font-style:italic;pointer-events:none}@media(max-width:580px){header{top:12px;align-items:flex-start}footer{bottom:12px;align-items:flex-end}button{font-size:12px;padding:8px 10px}#hint{font-size:9px;max-width:100px}header p{font-size:9px}}
+</style></head><body><main id="stage" aria-label="Scale-repeating field of turtles. Scroll to zoom in or out."><canvas id="water" aria-hidden="true"></canvas><canvas id="ink" aria-hidden="true"></canvas></main>
+<header><div><h1>Turtles all the way down</h1><p>A STUDY IN SCALE</p></div><a href="../">Other version ↗</a></header>
+<div id="status" role="status">Preparing the engravings…</div>
+<footer><div class="controls"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="drift" aria-pressed="false">Drift</button><button id="pause" aria-pressed="false">Pause</button><button id="reset">Reset</button><button id="form" aria-pressed="false">Words</button></div><p id="hint">Scroll or pinch to move through scale.<br><span id="scale">1.00 ×</span></p></footer>
+<script src="../artwork.js"></script>
+<script>
+(()=>{'use strict';
+// z is the logarithm of camera scale. A change of one is precisely a
+// similarity of ratio L and angle TURN. No scene boundaries or portals.
+const L=2.72,TURN=Math.PI/5,TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
+const water=document.querySelector('#water'),canvas=document.querySelector('#ink'),q=canvas.getContext('2d'),stage=document.querySelector('#stage'),motion=matchMedia('(prefers-reduced-motion: reduce)');
+const atlas={},villages=[],clouds=[],points=[],letters=[];
+let W=1,H=1,D=1,base=1,z=0,target=0,clock=0,last=0,lastDraw=0,raf=0,ready=false,drift=false,paused=false,words=false,gl=null,program=null,uniforms=null,renderCount=0;
+const sizeLabel=document.querySelector('#scale'),status=document.querySelector('#status');
+const surface=(w,h)=>{let c=document.createElement('canvas');c.width=w;c.height=h;return c};
+function load(key){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>{atlas[key]=im;resolve()};im.onerror=reject;im.src=ART_ASSETS[key]})}
+function add(x,y,a,weight=1){if(points.some(p=>Math.hypot(p.x-x,p.y-y)<.052))return;points.push({x,y,a,weight})}
+function ellipse(cx,cy,rx,ry,n,angle=0,weight=1){
+ for(let i=0;i<n;i++){let a=i*TAU/n,x=rx*Math.cos(a),y=ry*Math.sin(a);add(cx+x*Math.cos(angle)-y*Math.sin(angle),cy+x*Math.sin(angle)+y*Math.cos(angle),a+Math.PI/2+angle,weight)}
+}
+function segment(x,y,xx,yy,n,weight=1){for(let i=0;i<n;i++){let t=i/Math.max(1,n-1);add(x+(xx-x)*t,y+(yy-y)*t,Math.atan2(yy-y,xx-x),weight)}}
+function buildFigure(){
+ // Every contour, hexagonal shell plate and flipper consists of the
+ // same original swimming turtle. The figure has no outline image.
+ ellipse(-.055,0,.29,.285,24);
+ ellipse(-.055,0,.237,.23,20);
+ const hex=Array.from({length:6},(_,i)=>[-.065+.114*Math.cos(i*TAU/6),.114*Math.sin(i*TAU/6)]);
+ for(let i=0;i<6;i++){let a=hex[i],b=hex[(i+1)%6];segment(...a,...b,3,.93);let t=i*TAU/6;segment(...a,-.055+.238*Math.cos(t),.23*Math.sin(t),3,.95)}
+ ellipse(.345,0,.088,.084,8,0,.91);
+ segment(.223,-.047,.284,-.036,2);segment(.223,.047,.284,.036,2);
+ for(let side of [-1,1]){
+  ellipse(.125,side*.315,.121,.049,9,side*-.64,.97);
+  ellipse(-.245,side*.284,.093,.043,7,side*.74,.90);
+ }
+ segment(-.345,0,-.455,0,3,.8);
+ const m=surface(400,140),c=m.getContext('2d',{willReadFrequently:true});c.fillStyle='white';c.font='bold 91px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText('within',200,73);let data=c.getImageData(0,0,400,140).data;
+ for(let y=5;y<140;y+=10)for(let x=5;x<400;x+=10)if(data[(y*400+x)*4+3]>170)letters.push({x:(x-200)/400,y:(y-70)/400,a:(hash(x,y)-.5)*1.4,weight:.95});
+}
+function initWater(){
+ const v='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+ // Complex log coordinates turn a similarity into a translation.
+ // Periodic functions of that translation give a genuinely repeating wash.
+ const f=`
+ precision mediump float;
+ uniform vec2 res;uniform float phase;uniform float time;uniform float aspect;
+ const float PI=3.14159265;const float logL=1.00063188;
+ void main(){
+  vec2 p=(gl_FragCoord.xy-.5*res)/min(res.x,res.y);
+  float r=max(length(p),.0004),a=atan(p.y,p.x)-phase*.62831853;
+  float u=log(r/.65)/logL-phase;
+  float b=a-.62831853*u;
+  float swell=sin(6.2831853*u+2.2*sin(3.*b)+.55*sin(6.*b+time*.13)-time*.24);
+  float curl=sin(12.566371*u-3.*b+1.1*sin(3.*b+time*.10));
+  float l=.44+.13*swell+.095*curl+.06*sin(3.*b+2.3*sin(6.2831853*u));
+  vec3 col=mix(vec3(.101,.073,.047),vec3(.43,.277,.145),clamp(l,0.,1.));
+  float warm=pow(.5+.5*sin(6.2831853*u-3.*b-time*.14),6.);
+  col=mix(col,vec3(.63,.397,.195),.20*warm);
+  // Sparse ordered ink dots in the same logarithmic coordinate system.
+  float angular=b*36./(2.*PI),radial=u*22.;
+  vec2 ij=floor(vec2(angular,radial));float rank=mod(ij.x*3.+ij.y*5.,8.)/8.;
+  vec2 st=fract(vec2(angular,radial));
+  float dotInk=step(st.x,.38)*step(st.y,.38)*step(rank,.18+.16*swell);
+  col=mix(col,vec3(.80,.59,.36),dotInk*.12*smoothstep(.025,.16,r));
+  float quiet=smoothstep(.0,.045,r);col=mix(vec3(.13,.09,.056),col,quiet);
+  gl_FragColor=vec4(col,1.);
+ }`;
+ try{gl=water.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});if(!gl)return;
+  function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+  const vs=compile(gl.VERTEX_SHADER,v),fs=compile(gl.FRAGMENT_SHADER,f);program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);let a=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);uniforms=Object.fromEntries(['res','phase','time'].map(k=>[k,gl.getUniformLocation(program,k)]));water.style.opacity='1';
+ }catch(e){console.warn('Static wash fallback',e);program=null;water.style.opacity='0'}
+}
+water.addEventListener('webglcontextlost',e=>{e.preventDefault();program=null;water.style.opacity='0'});
+water.addEventListener('webglcontextrestored',()=>{initWater();draw()});
+function resize(){W=stage.clientWidth;H=stage.clientHeight;if(!W||!H)return;D=Math.min(devicePixelRatio||1,1.5,1800/W,1200/H);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);let s=Math.min(.55,1000/W,700/H);water.width=Math.round(W*s);water.height=Math.round(H*s);base=Math.min(W,H)*.64;if(ready)draw()}
+function sprite(x,y,s,a,ink,phase,alpha=1){
+ if(s<1.3||x+s<-W/2||x-s>W/2||y+s<-H/2||y-s>H/2)return;
+ q.save();q.translate(x,y);q.rotate(a);q.globalAlpha=alpha;
+ let frame=Math.floor(mod(clock*.65+phase,1)*16);q.drawImage(atlas[ink],frame*128,0,128,128,-s/2,-s/2,s,s);q.restore();
+}
+function figure(x,y,s,a,sector,depth=0,opacity=1){
+ if(s<2||x+s*.65<-W/2||x-s*.65>W/2||y+s*.65<-H/2||y-s*.65>H/2)return;
+ // Level of detail is local to each animal. No frame-wide dissolve. At
+ // readable scales, the animal is composed of smaller swimming animals.
+ let detail=words&&depth===0?smooth((s-62)/55):smooth((s-74)/85);
+ if(depth>=2)detail=0;
+ const ink=sector%3===1?'copper':'ivory';
+ if(detail<1)sprite(x,y,s,a,ink,sector*.21,opacity*(1-detail));
+ if(detail<=0)return;
+ const layout=words&&depth===0?letters:points,co=Math.cos(a),si=Math.sin(a);
+ for(let i=0;i<layout.length;i++){
+  const p=layout[i],px=p.x*s,py=p.y*s;
+  const xx=x+co*px-si*py,yy=y+si*px+co*py,ss=s*(words&&depth===0?.033:.068)*p.weight;
+  const aa=a+p.a+.13*Math.sin(clock*.55+i*.72),color=hash(i,sector+13)>.81?'copper':ink;
+  if(ss>135&&depth<2&&!words)figure(xx,yy,ss,aa,sector,depth+1,opacity*detail);
+  else sprite(xx,yy,ss,aa,color,hash(i,sector+19),opacity*detail*.94);
+ }
+}
+function pos(r,a){return [r*Math.cos(a),r*Math.sin(a)]}
+function visible(x,y,s){return x+s>-W/2&&x-s<W/2&&y+s>-H/2&&y-s<H/2}
+function scenery(r,a,sector){
+ const ang=a+TAU/6,[x,y]=pos(r*.78,ang),s=r*.30;
+ if(s>9&&visible(x,y,s)){
+  const p=villages[sector%villages.length];q.save();q.translate(x,y);q.rotate(a*.40);q.globalAlpha=.82;q.drawImage(p.im,-s/2,-s*.30,s,s*.60);q.restore();
+ }
+ const ca=ang-.18+Math.sin(clock*.09+sector)*.025,[cx,cy]=pos(r*1.07,ca),w=r*.45;
+ if(w>10&&visible(cx,cy,w)){
+  q.save();q.translate(cx,cy);q.rotate(a*.25);q.globalAlpha=.48+.10*Math.sin(clock*.10+sector);q.drawImage(clouds[sector%2],-w/2,-w*.265,w,w*.53);q.restore();
+ }
+}
+function band(r,a){
+ for(let k=0;k<3;k++)scenery(r,a+k*TAU/3,k);
+ // Three spiral arms, with smaller free swimmers following the same
+ // similarity orbit. These are actual turtles, not rings or glyphs.
+ for(let k=0;k<3;k++){
+  const angle=a+k*TAU/3;
+  for(let i=0;i<9;i++){
+   let u=(i+.5)/9,rr=r*Math.pow(L,-u),aa=angle+.46+TURN*u+.10*Math.sin(u*TAU);
+   let [x,y]=pos(rr,aa),s=rr*.065;
+   sprite(x,y,s,aa+Math.PI*.70,k===1?'copper':'ivory',i*.17+k*.31,.50+.31*hash(i,k+81));
+  }
+ }
+ for(let k=0;k<3;k++){
+  let aa=a+k*TAU/3,[x,y]=pos(r*.76,aa);
+  figure(x,y,r*.84,aa+Math.PI*.64,k);
+ }
+}
+function draw(){
+ if(!ready||!W||!H)return;
+ // Reduce only the camera coordinate, not any object identity. At phase
+ // 1 every band maps exactly onto its neighbor at phase 0.
+ const phase=mod(z,1);
+ if(gl&&program){gl.viewport(0,0,water.width,water.height);gl.useProgram(program);gl.uniform2f(uniforms.res,water.width,water.height);gl.uniform1f(uniforms.phase,phase);gl.uniform1f(uniforms.time,clock);gl.drawArrays(gl.TRIANGLES,0,3)}
+ q.setTransform(D,0,0,D,canvas.width/2,canvas.height/2);q.clearRect(-W/2-1,-H/2-1,W+2,H+2);q.imageSmoothingQuality='high';
+ const radius=Math.hypot(W,H)/2;
+ for(let n=-8;n<=5;n++){
+  const e=n+phase,r=base*Math.pow(L,e);
+  if(r<6||r>radius*3.8)continue;
+  band(r,-.48+e*TURN);
+ }
+ renderCount++;
+ const magnification=Math.pow(L,clamp(z,-50,50));sizeLabel.textContent=Math.abs(z)>8?L.toFixed(2)+' ^ '+z.toFixed(1):magnification.toPrecision(3)+' ×';
+}
+function active(){return Math.abs(target-z)>.0004||drift}
+function schedule(){if(!raf&&ready&&!document.hidden)raf=requestAnimationFrame(tick)}
+function tick(now){raf=0;if(!ready||document.hidden)return;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;
+ if(drift&&!paused)target+=dt*.125;
+ const moving=active();if(motion.matches)z=target;else z+=(target-z)*(1-Math.exp(-dt*11));
+ if(Math.abs(target-z)<.0004)z=target;
+ if(!paused&&!motion.matches)clock+=dt;
+ if(moving||now-lastDraw>40){draw();lastDraw=now}
+ if(active()||(!paused&&!motion.matches))schedule();
+}
+function move(d){target+=d;if(motion.matches){z=target;draw()}schedule()}
+stage.addEventListener('wheel',e=>{e.preventDefault();move(-clamp(e.deltaY,-180,180)*.0027)},{passive:false});
+let pinch=0;stage.addEventListener('touchstart',e=>{if(e.touches.length===2)pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)},{passive:true});
+stage.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinch){e.preventDefault();let d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(d>0){move(Math.log(d/pinch)/Math.log(L));pinch=d}}},{passive:false});stage.addEventListener('touchend',()=>pinch=0);
+document.querySelector('#in').onclick=()=>move(.72);document.querySelector('#out').onclick=()=>move(-.72);
+document.querySelector('#drift').onclick=e=>{if(motion.matches)return;drift=!drift;paused=false;e.target.setAttribute('aria-pressed',String(drift));document.querySelector('#pause').setAttribute('aria-pressed','false');document.querySelector('#pause').textContent='Pause';schedule()};
+document.querySelector('#pause').onclick=e=>{paused=!paused;if(paused){drift=false;document.querySelector('#drift').setAttribute('aria-pressed','false')}e.target.setAttribute('aria-pressed',String(paused));e.target.textContent=paused?'Resume':'Pause';schedule()};
+document.querySelector('#reset').onclick=()=>{target=0;if(motion.matches){z=0;draw()}schedule()};
+document.querySelector('#form').onclick=e=>{words=!words;e.target.setAttribute('aria-pressed',String(words));e.target.textContent=words?'Turtles':'Words';draw();schedule()};
+document.addEventListener('keydown',e=>{if(/BUTTON|INPUT|A/.test(e.target.tagName))return;if(['+','=','ArrowUp'].includes(e.key)){e.preventDefault();move(.5)}if(['-','ArrowDown'].includes(e.key)){e.preventDefault();move(-.5)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;last=0}else schedule()});
+addEventListener('resize',resize);motion.addEventListener('change',()=>{if(motion.matches){drift=false;z=target;draw()}schedule()});
+window.scaleStudy={get zoom(){return z},get target(){return target},get frames(){return renderCount},get ready(){return ready},get constituents(){return points.length},get renderer(){return program?'WebGL + Canvas':'Canvas'},setZoom(v){z=target=v;draw()},get phase(){return mod(z,1)}};
+resize();initWater();Promise.all(['ivory','copper'].map(load)).then(()=>{buildFigure();for(const k of [2,4,7])villages.push(makeSettlement(k));for(const k of [11,13])clouds.push(makeRelief(k,true).im);ready=true;status.hidden=true;draw();schedule()}).catch(e=>{console.error(e);status.textContent='Unable to load the original artwork.'});
+})();
+</script></body></html>
