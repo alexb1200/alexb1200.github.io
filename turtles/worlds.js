@@ -240,7 +240,13 @@ function makeSnake(){
  for(let i=0;i<5500;i++){let a=lerp(from,to,rng(i,31)),k=(rng(i,37)-.5)*1.93,p=g.edge(a,k),light=Math.exp(-(((k+.20)/.55)**2));if(rng(i,45)>.55-light*.24){q.fillStyle='rgba(239,206,154,'+(.05+.24*light*rng(i,51))+')';q.fillRect(p[0],p[1],.8,1);}}
  q.restore();
  for(const [k,col,lw] of [[-.98,'#ead4af',1.35],[.98,'#b68c60',1.55],[-.88,'rgba(230,200,154,.61)',.8],[.88,'rgba(231,199,149,.4)',.9]]){let pts=[];for(let i=0;i<=480;i++)pts.push(g.edge(lerp(from,to,i/480),k));line(pts,col,lw);}
- const [hx,hy]=g.center(to);q.save();q.translate(hx,hy);q.rotate(to+Math.PI/2);
+ // Small turtle motifs are engraved into the scale field, not placed over its outline.
+ for(let i=0;i<164;i++){
+  const a=lerp(from+.28,to-.10,Math.floor(i/2)/81),k=i%2?.33:-.33,[x,y]=g.edge(a,k);
+  const size=Math.min(16,g.width(a)*.40);q.save();q.translate(x,y);q.rotate(a+Math.PI/2);q.globalAlpha=.27;
+  q.drawImage(images.copper,0,0,128,128,-size/2,-size/2,size,size);q.restore();
+ }
+ const [hx,hy]=g.center(to),[tx,ty]=g.center(from);q.save();q.translate(hx,hy);q.rotate(Math.atan2(ty-hy,tx-hx)-.065);
  function head(){q.beginPath();q.moveTo(-48,-38);q.bezierCurveTo(-15,-47,18,-45,43,-33);q.bezierCurveTo(69,-29,91,-16,118,-7);q.quadraticCurveTo(123,-1,112,3);q.lineTo(74,5);q.quadraticCurveTo(94,16,116,13);q.quadraticCurveTo(121,21,111,27);q.bezierCurveTo(81,36,50,38,20,40);q.bezierCurveTo(-5,43,-32,45,-49,32);q.closePath();}
  head();q.fillStyle='#33251a';q.fill();q.strokeStyle='#ead3ab';q.lineWidth=1.9;q.stroke();q.save();head();q.clip();
  for(let i=0;i<44;i++){let y=-43+i*2;let pts=[];for(let j=0;j<=35;j++){let x=-55+j*5.2;pts.push([x,y+3*Math.sin(x*.048+i*.15)+2*Math.exp(-(((x-23)/40)**2))*Math.sin(i*.1)]);}line(pts,'rgba(232,201,154,'+(.12+.26*Math.exp(-(((y+14)/25)**2)))+')',.65);}
@@ -292,7 +298,7 @@ function paintReveal(a,p,target){
 function goldBetween(a,p){
  const g=a.gold,layer=g.layer,q=layer.getContext('2d'),m=g.mi.data,z=g.pi.data;z.fill(0);const end=Math.sin(Math.PI*p);
  for(let k=0;k<g.threshold.length;k++){
-  let d=p*1.08-g.threshold[k],remove=smooth((d+.035)/.12),glow=Math.exp(-(((d-.055)/.12)**2))*end;m[k*4+3]=Math.round(255*remove);
+  let d=p*1.08-g.threshold[k],remove=smooth((d+.035)/.12),glow=Math.exp(-(((d-.055)/.12)**2))*end*(g.strength?.[k]??.7);m[k*4+3]=Math.round(255*remove);
   if(glow<.018)continue;let col=g.colors[k]?[249,210,128]:[208,126,66];z[k*4]=col[0];z[k*4+1]=col[1];z[k*4+2]=col[2];z[k*4+3]=Math.round(255*clamp(glow*1.4,0,1));
  }
  g.mask.getContext('2d').putImageData(g.mi,0,0);g.pixel.getContext('2d').putImageData(g.pi,0,0);
@@ -305,7 +311,7 @@ function begin(parent,child,key,direction){
  prepare(parent);prepare(child);preparePreview(child);const childShot=shot(child,clock,true);setThumb(child,childShot);
  const parentShot=shot(parent,clock,true),parentBackdrop=shot(parent,clock,true,key),p=portalPose(parent,key,clock);
  const a={parent,child,key,direction,parentShot,parentBackdrop,childShot,p,started:0,duration:motion.matches?0:760};
- if(!motion.matches){a.gold=prepareGold();a.revealEnd=surface(canvas.width,canvas.height);paintReveal(a,1,a.revealEnd);}
+ if(!motion.matches){a.gold=prepareGold();a.revealEnd=surface(canvas.width,canvas.height);paintReveal(a,1,a.revealEnd);const g=a.gold,sample=surface(g.gw,g.gh),sq=sample.getContext('2d');sq.drawImage(a.revealEnd,0,0,g.gw,g.gh);const pixels=sq.getImageData(0,0,g.gw,g.gh).data;g.strength=new Float32Array(g.gw*g.gh);for(let k=0;k<g.strength.length;k++)g.strength[k]=clamp((pixels[k*4]*.30+pixels[k*4+1]*.59+pixels[k*4+2]*.11-24)/105,.08,1);}
  a.started=performance.now();transition=a;setStatus('');updateControls();if(motion.matches)finishTransition();else{drawTransition(a.started);schedule();}
 }
 function goIn(x=W*.5,y=H*.49){if(!ready||transition)return;const key=chooseKey(world,x,y,clock);begin(world,childOf(world,key),key,'in');}
