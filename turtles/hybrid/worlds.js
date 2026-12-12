@@ -164,9 +164,15 @@ function prepare(n){
 function pose(n,i,t){
  if(i<n.points.length){let a=n.points[i],p=a.phase,d=n.size*.15;return {x:a.x+d*Math.sin(t*.65*a.speed+p),y:a.y+d*Math.cos(t*.54*a.speed+p*1.4),angle:a.angle+.27*Math.sin(t*.2+p),s:n.size*a.scale,frame:Math.floor(mod(t*.65*a.speed+p/TAU,1)*16),ink:a.ink,alpha:a.alpha};}
  const a=n.free[i-n.points.length];if(!a)return null;
- const pad=Math.max(45,n.size*2),span=W+2*pad,x=mod(a.u*span+t*(4+a.speed*5)+pad,span)-pad;
- const y=H*(.09+.82*a.v)+Math.sin(t*.12+a.phase)*H*.038;
- return {x,y,angle:.36*Math.cos(t*.10+a.phase)+.16*Math.sin(t*.16+a.phase),s:n.size*a.scale*1.12,frame:Math.floor(mod(t*.64*a.speed+a.phase/TAU,1)*16),ink:a.ink,alpha:a.alpha};
+ // A closed, gently curved path never teleports at the viewport boundary.
+ // The portal remains reachable even after a long visit to its child world.
+ const mx=Math.min(W*.16,Math.max(n.size*1.5,W*.065)),my=Math.min(H*.16,Math.max(n.size*1.5,H*.065));
+ const cx=mx+(W-2*mx)*a.u,cy=my+(H-2*my)*a.v;
+ const rx=Math.min(W*.095,cx-n.size*.6,W-cx-n.size*.6),ry=Math.min(H*.065,cy-n.size*.6,H-cy-n.size*.6);
+ const p=t*(.045+.026*a.speed)+a.phase;
+ const x=cx+rx*Math.cos(p),y=cy+ry*Math.sin(p);
+ const angle=Math.atan2(ry*Math.cos(p),-rx*Math.sin(p));
+ return {x,y,angle,s:n.size*a.scale*1.12,frame:Math.floor(mod(t*.64*a.speed+a.phase/TAU,1)*16),ink:a.ink,alpha:a.alpha};
 }
 function centerIndex(n){let i=0,d=Infinity;for(let j=0;j<n.points.length;j++){let a=n.points[j],v=Math.hypot(a.x-W*.5,a.y-H*.49);if(v<d){d=v;i=j;}}return i;}
 function makeShellPlate(){
@@ -284,17 +290,6 @@ function drawSnake(q,p,im,n,skip=null){
 }
 // Shared scene renderer. The same objects and clock are used in the main
 // view and in every portal, so the child is already alive before we arrive.
-function paintWorld(q,n,t,previewDepth=1,skip=null,override=null){
- prepare(n);
- paintWater(q,n,t);paintScenery(q,n,t);
- for(let i=n.points.length;i<n.points.length+n.free.length;i++)if(String(i)!==skip)drawTurtle(q,n,i,t);
- if(n.kind==='formation'){
-  for(let i=0;i<n.points.length;i++)if(String(i)!==skip)drawTurtle(q,n,i,t);
- }else if(skip!=='center'){
-  const p=portalPose(n,'center',t),child=childOf(n,'center'),im=override||(previewDepth>0?livePreview(child,t,previewDepth-1):child.thumb)||proofFor(n,'center');
-  if(n.kind==='snake')drawSnake(q,p,im,n);else largeTurtle(q,p,im,child.desert);
- }
-}
 function render(n,t,target,withPreview=true,skip=null,override=null){
  prepare(n);const q=target.getContext('2d');q.setTransform(target.width/W,0,0,target.height/H,0,0);
  paintWater(q,n,t);
@@ -378,7 +373,7 @@ function cameraFor(p,amount){
  const k=smooth(amount),maxScale=1/portalScale(p.r),scale=Math.exp(Math.log(maxScale)*k);
  // Translate in screen-space as a function of scale. The frame never travels
  // beyond the source world, and the last image is precisely the child viewport.
- const blend=(scale-1)/(maxScale-1);
+ const blend=(scale-1)/Math.max(.00001,maxScale-1);
  const cx=clamp(W*.5+(p.x-W*.5)*blend,W/(2*scale),W-W/(2*scale));
  const cy=clamp(H*.5+(p.y-H*.5)*blend,H/(2*scale),H-H/(2*scale));
  return {scale,cx,cy};
