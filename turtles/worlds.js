@@ -281,38 +281,56 @@ function livePreview(child,t){const width=Math.min(720,canvas.width),height=Math
 function shot(n,t,preview=true,skip=null){let c=surface(canvas.width,canvas.height);c.captureMargin=true;render(n,t,c,preview,skip);return c;}
 function preparePreview(n){if(n.kind==='formation')return;const child=childOf(n,'center');if(!child.thumb)setThumb(child,shot(child,clock,false));}
 function enter(n){world=n;prepare(n);preparePreview(n);depthMin=Math.min(depthMin,n.depth);depthMax=Math.max(depthMax,n.depth);depthEl.textContent=(n.depth>0?'+':'')+n.depth;formEl.textContent=n.kind==='snake'?'ouroboros':n.kind==='macro'?'turtle':n.form;document.querySelector('#medium').textContent=n.desert?'desert':'ocean';hover=null;setStatus('');}
-// Fast, reversible landing-page-style pullback with the original gold lattice.
-function prepareGold(){
- const cell=W<500?3:4,gw=Math.ceil(W/cell),gh=Math.ceil(H/cell),threshold=new Float32Array(gw*gh),colors=new Uint8Array(gw*gh),bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
- for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let k=y*gw+x,u=x/gw,v=y/gh;threshold[k]=clamp(.12+.38*bayer[(y%4)*4+x%4]/16+.24*(.5+.5*Math.sin(u*14-v*11))+.22*Math.hypot(u-.5,v-.5),.04,.94);colors[k]=hash(x,y)<.54?1:0;}
- const mask=surface(gw,gh),pixel=surface(gw,gh),layer=surface(canvas.width,canvas.height);return {gw,gh,threshold,colors,mask,pixel,layer,mi:mask.getContext('2d').createImageData(gw,gh),pi:pixel.getContext('2d').createImageData(gw,gh)};
+// One reversible camera move between nested coordinates. The print texture
+// stays in the water and artwork; it is never used as a screen transition.
+function transitionPortal(parent,key,t){
+ const p=portalPose(parent,key,t);
+ if(key==='center'||String(key).startsWith('s'))return p;
+ const sprite=pose(parent,Number(key),t);
+ // Match the shell of the original swimming atlas, not the large engraving.
+ return {...p,x:sprite.x-Math.cos(sprite.angle)*sprite.s*.055,
+ y:sprite.y-Math.sin(sprite.angle)*sprite.s*.055,r:sprite.s*.255,sprite};
 }
-function revealPose(a,p){
- const k=smooth(clamp(p,0,1)),r0=1/portalScale(1),r1=a.p.kind==='turtle'?Math.max(a.p.r,Math.min(W,H)*.115):a.p.r;
- return {x:lerp(W*.5,a.p.x,k),y:lerp(H*.5,a.p.y,k),r:Math.exp(lerp(Math.log(r0),Math.log(r1),k)),angle:lerp(0,a.p.angle||0,k),kind:a.p.kind};
-}
-function paintReveal(a,p,target){
- const q=target.getContext('2d');q.setTransform(target.width/W,0,0,target.height/H,0,0);q.drawImage(a.parentBackdrop,0,0,W,H);
- const pose=revealPose(a,p);if(pose.kind==='snake')drawSnake(q,pose,a.childShot,a.parent);else largeTurtle(q,pose,a.childShot,a.child.desert,true);
-}
-function goldBetween(a,p){
- const g=a.gold,layer=g.layer,q=layer.getContext('2d'),m=g.mi.data,z=g.pi.data;z.fill(0);const end=Math.sin(Math.PI*p);
- for(let k=0;k<g.threshold.length;k++){
-  let d=p*1.08-g.threshold[k],remove=smooth((d+.035)/.12),glow=Math.exp(-(((d-.055)/.12)**2))*end*(g.strength?.[k]??.7);m[k*4+3]=Math.round(255*remove);
-  if(glow<.018)continue;let col=g.colors[k]?[249,210,128]:[208,126,66];z[k*4]=col[0];z[k*4+1]=col[1];z[k*4+2]=col[2];z[k*4+3]=Math.round(255*clamp(glow*1.4,0,1));
+function paintParent(a,q){
+ const n=a.parent,t=a.time;
+ // The water is a low-frequency wash. Draw the villages, clouds and swimmers
+ // separately at the camera scale so they are not a magnified screenshot.
+ if(String(a.key).startsWith('s')){
+  q.drawImage(a.parentShot,0,0,W,H);
+  return;
  }
- g.mask.getContext('2d').putImageData(g.mi,0,0);g.pixel.getContext('2d').putImageData(g.pi,0,0);
- q.setTransform(1,0,0,1,0,0);q.globalCompositeOperation='source-over';q.clearRect(0,0,layer.width,layer.height);q.drawImage(a.revealEnd,0,0,layer.width,layer.height);
- q.globalCompositeOperation='destination-out';q.imageSmoothingEnabled=false;q.drawImage(g.mask,0,0,layer.width,layer.height);q.globalCompositeOperation='source-over';q.imageSmoothingEnabled=true;
- ctx.setTransform(D,0,0,D,0,0);ctx.drawImage(a.parentShot,0,0,W,H);ctx.drawImage(layer,0,0,W,H);ctx.imageSmoothingEnabled=false;ctx.drawImage(g.pixel,0,0,W,H);ctx.imageSmoothingEnabled=true;
+ q.drawImage(a.parentShot.margin||a.parentShot,0,0,W,H);
+ paintScenery(q,n,t);
+ for(let i=n.points.length;i<n.points.length+n.free.length;i++)if(String(i)!==a.key)drawTurtle(q,n,i,t);
+ if(n.kind==='formation')for(let i=0;i<n.points.length;i++)if(String(i)!==a.key)drawTurtle(q,n,i,t);
+}
+function paintPortal(a,q,scale){
+ const p=a.p;
+ if(p.sprite){
+  const b=p.sprite,im=images[b.ink];
+  q.save();q.translate(b.x,b.y);q.rotate(b.angle);q.globalAlpha=b.alpha;
+  q.imageSmoothingQuality='high';
+  q.drawImage(im,b.frame*128,0,128,128,-b.s/2,-b.s/2,b.s,b.s);q.restore();
+  // Reveal the world only when its shell is large enough to read.
+  // At resting size the original swimming sprite is completely unchanged.
+  const detail=smooth((p.r*scale-p.r)/Math.max(24,44-p.r));
+  if(detail>.001){q.save();q.translate(p.x,p.y);q.globalAlpha=detail;disk(q,a.childShot,p.r,a.child.desert);q.restore();}
+ }else if(String(a.key).startsWith('s')){
+  const detail=smooth((p.r*scale-p.r)/32);
+  q.save();q.translate(p.x,p.y);q.globalAlpha=detail;disk(q,a.childShot,p.r,a.child.desert);q.restore();
+ }else if(p.kind==='snake')drawSnake(q,p,a.childShot,a.parent);
+ else largeTurtle(q,p,a.childShot,a.child.desert,true);
 }
 function begin(parent,child,key,direction){
  if(transition||!ready)return;
- prepare(parent);prepare(child);preparePreview(child);const childShot=shot(child,clock,true);setThumb(child,childShot);
- const parentShot=shot(parent,clock,true),parentBackdrop=shot(parent,clock,true,key),p=portalPose(parent,key,clock);
- const a={parent,child,key,direction,parentShot,parentBackdrop,childShot,p,started:0,duration:motion.matches?0:760};
- if(!motion.matches){a.gold=prepareGold();a.revealEnd=surface(canvas.width,canvas.height);paintReveal(a,1,a.revealEnd);const g=a.gold,sample=surface(g.gw,g.gh),sq=sample.getContext('2d');sq.drawImage(a.revealEnd,0,0,g.gw,g.gh);const pixels=sq.getImageData(0,0,g.gw,g.gh).data;g.strength=new Float32Array(g.gw*g.gh);for(let k=0;k<g.strength.length;k++)g.strength[k]=clamp((pixels[k*4]*.30+pixels[k*4+1]*.59+pixels[k*4+2]*.11-24)/105,.08,1);}
- a.started=performance.now();transition=a;setStatus('');updateControls();if(motion.matches)finishTransition();else{drawTransition(a.started);schedule();}
+ prepare(parent);prepare(child);
+ if(motion.matches){enter(direction==='in'?child:parent);updateControls();render(world,clock,canvas,true);return;}
+ const time=clock;
+ const childShot=shot(child,time,true);setThumb(child,childShot);
+ const parentShot=shot(parent,time,true);
+ const p=transitionPortal(parent,key,time);
+ transition={parent,child,key,direction,parentShot,childShot,p,time,started:performance.now(),duration:720};
+ setStatus('');hover=null;updateControls();stop();drawTransition(transition.started);schedule();
 }
 function goIn(x=W*.5,y=H*.49){if(!ready||transition)return;const key=chooseKey(world,x,y,clock);begin(world,childOf(world,key),key,'in');}
 function goOut(){if(!ready||transition)return;const parent=ancestorOf(world);begin(parent,world,world.parentKey,'out');}
@@ -320,10 +338,19 @@ function finishTransition(){
  if(!transition)return;const a=transition;transition=null;enter(a.direction==='in'?a.child:a.parent);updateControls();render(world,clock,canvas,true);autoAt=performance.now()+6500;
 }
 function drawTransition(now){
- const a=transition;if(!a)return;let v=clamp((now-a.started)/Math.max(1,a.duration),0,1),p=a.direction==='out'?v:1-v;
- if(v>=1){finishTransition();return;}
- if(p<.09){ctx.setTransform(D,0,0,D,0,0);ctx.drawImage(a.childShot,0,0,W,H);let g=ctx.createRadialGradient(W*.5,H*.96,0,W*.5,H*.96,Math.max(W,H)*.50);g.addColorStop(0,'rgba(241,183,102,'+(.10*Math.sin(p/.09*Math.PI))+')');g.addColorStop(1,'rgba(241,183,102,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
- else if(p<.72)paintReveal(a,(p-.09)/.63,canvas);else goldBetween(a,(p-.72)/.28);
+ const a=transition;if(!a)return;
+ const elapsed=clamp((now-a.started)/a.duration,0,1);
+ if(elapsed>=1){finishTransition();return;}
+ const p=a.direction==='out'?elapsed:1-elapsed;
+ // Scale is logarithmic, as in the original landing page's camera. Ease
+ // gently at the endpoints, then move quickly through the intermediate scale.
+ const k=smooth(p),maxScale=1/portalScale(a.p.r),scale=Math.exp(Math.log(maxScale)*(1-k));
+ const cx=clamp(lerp(a.p.x,W*.5,k),W/(2*scale),W-W/(2*scale)),cy=clamp(lerp(a.p.y,H*.5,k),H/(2*scale),H-H/(2*scale));
+ ctx.setTransform(D,0,0,D,0,0);ctx.globalAlpha=1;
+ // Exact child image at the innermost endpoint, before the camera pulls back.
+ if(p<=.00001){ctx.drawImage(a.childShot,0,0,W,H);return;}
+ ctx.save();ctx.translate(W*.5,H*.5);ctx.scale(scale,scale);ctx.translate(-cx,-cy);
+ paintParent(a,ctx);paintPortal(a,ctx,scale);ctx.restore();
 }
 function updateControls(){zoomIn.disabled=zoomOut.disabled=!ready||!!transition;wander.setAttribute('aria-pressed',String(auto));wander.textContent=auto?'Stop wandering':'Wander';pauseButton.setAttribute('aria-pressed',String(paused));pauseButton.textContent=paused?'Resume':'Pause';}
 function drawHover(){if(!hover||transition||world.kind!=='formation')return;const p=pose(world,Number(hover),clock);if(!p)return;ctx.setTransform(D,0,0,D,0,0);ctx.beginPath();ctx.arc(p.x,p.y,p.s*.67,0,TAU);ctx.strokeStyle='rgba(240,202,143,.65)';ctx.lineWidth=1;ctx.stroke();}
