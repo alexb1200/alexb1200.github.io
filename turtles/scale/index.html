@@ -13,7 +13,7 @@
 // similarity of ratio L and angle TURN. No scene boundaries or portals.
 const L=2.72,TURN=Math.PI/5,TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
 const water=document.querySelector('#water'),canvas=document.querySelector('#ink'),q=canvas.getContext('2d'),stage=document.querySelector('#stage'),motion=matchMedia('(prefers-reduced-motion: reduce)');
-const atlas={},villages=[],clouds=[],points=[],letters=[];
+const atlas={},villages=[],clouds=[],points=[],letters=[];let zoomMove=null;const sceneStats={islands:0,clouds:0};
 let W=1,H=1,D=1,base=1,z=0,target=0,clock=0,last=0,lastDraw=0,raf=0,ready=false,drift=false,paused=false,words=false,gl=null,program=null,uniforms=null,renderCount=0;
 const sizeLabel=document.querySelector('#scale'),status=document.querySelector('#status');
 const surface=(w,h)=>{let c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -24,20 +24,20 @@ function ellipse(cx,cy,rx,ry,n,angle=0,weight=1){
 }
 function segment(x,y,xx,yy,n,weight=1){for(let i=0;i<n;i++){let t=i/Math.max(1,n-1);add(x+(xx-x)*t,y+(yy-y)*t,Math.atan2(yy-y,xx-x),weight)}}
 function buildFigure(){
- // Every contour, hexagonal shell plate and flipper consists of the
- // same original swimming turtle. The figure has no outline image.
- ellipse(-.055,0,.29,.285,24);
- ellipse(-.055,0,.237,.23,20);
- const hex=Array.from({length:6},(_,i)=>[-.065+.114*Math.cos(i*TAU/6),.114*Math.sin(i*TAU/6)]);
- for(let i=0;i<6;i++){let a=hex[i],b=hex[(i+1)%6];segment(...a,...b,3,.93);let t=i*TAU/6;segment(...a,-.055+.238*Math.cos(t),.23*Math.sin(t),3,.95)}
- ellipse(.345,0,.088,.084,8,0,.91);
- segment(.223,-.047,.284,-.036,2);segment(.223,.047,.284,.036,2);
- for(let side of [-1,1]){
-  ellipse(.125,side*.315,.121,.049,9,side*-.64,.97);
-  ellipse(-.245,side*.284,.093,.043,7,side*.74,.90);
+ // Sample the actual original engraved turtle instead of approximating its
+ // silhouette with unrelated circles. The lighter ink becomes smaller turtles.
+ const mask=surface(128,128),m=mask.getContext('2d',{willReadFrequently:true});
+ m.drawImage(atlas.ivory,0,0,128,128,0,0,128,128);
+ const pixels=m.getImageData(0,0,128,128).data;
+ function strength(x,y){if(x<0||x>127||y<0||y>127)return 0;const i=(y*128+x)*4;return pixels[i+3]/255*clamp((pixels[i]*.30+pixels[i+1]*.59+pixels[i+2]*.11-85)/110,0,1);}
+ for(let row=0,y=4;y<125;y+=6,row++)for(let x=4+(row%2)*3;x<125;x+=6){
+  let mass=0,dx=0,dy=0;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const v=strength(x+i,y+j);mass+=v;dx+=i*v;dy+=j*v;}
+  if(mass<5.5)continue;const px=x+dx/mass,py=y+dy/mass;
+  const angle=Math.atan2(strength(x,y+3)-strength(x,y-3),strength(x+3,y)-strength(x-3,y))+Math.PI/2;
+  points.push({x:(px-64)/128,y:(py-64)/128,a:angle,weight:.90+.12*hash(x,y)});
  }
- segment(-.345,0,-.455,0,3,.8);
- const m=surface(400,140),c=m.getContext('2d',{willReadFrequently:true});c.fillStyle='white';c.font='bold 91px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText('within',200,73);let data=c.getImageData(0,0,400,140).data;
+ if(!points.length){ellipse(0,0,.29,.26,32);ellipse(.35,0,.08,.07,10);}
+ const word=surface(400,140),c=word.getContext('2d',{willReadFrequently:true});c.fillStyle='white';c.font='bold 91px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText('within',200,73);let data=c.getImageData(0,0,400,140).data;
  for(let y=5;y<140;y+=10)for(let x=5;x<400;x+=10)if(data[(y*400+x)*4+3]>170)letters.push({x:(x-200)/400,y:(y-70)/400,a:(hash(x,y)-.5)*1.4,weight:.95});
 }
 function initWater(){
@@ -75,44 +75,90 @@ function initWater(){
 }
 water.addEventListener('webglcontextlost',e=>{e.preventDefault();program=null;water.style.opacity='0'});
 water.addEventListener('webglcontextrestored',()=>{initWater();draw()});
-function resize(){W=stage.clientWidth;H=stage.clientHeight;if(!W||!H)return;D=Math.min(devicePixelRatio||1,1.5,1800/W,1200/H);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);let s=Math.min(.55,1000/W,700/H);water.width=Math.round(W*s);water.height=Math.round(H*s);base=Math.min(W,H)*.64;if(ready)draw()}
+function resize(){W=stage.clientWidth;H=stage.clientHeight;if(!W||!H)return;D=Math.min(devicePixelRatio||1,1.5,1800/W,1200/H);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);let s=Math.min(.55,1000/W,700/H);water.width=Math.round(W*s);water.height=Math.round(H*s);base=Math.min(W,H)*.57;if(ready)draw()}
 function sprite(x,y,s,a,ink,phase,alpha=1){
  if(s<1.3||x+s<-W/2||x-s>W/2||y+s<-H/2||y-s>H/2)return;
  q.save();q.translate(x,y);q.rotate(a);q.globalAlpha=alpha;
  let frame=Math.floor(mod(clock*.65+phase,1)*16);q.drawImage(atlas[ink],frame*128,0,128,128,-s/2,-s/2,s,s);q.restore();
 }
 function figure(x,y,s,a,sector,depth=0,opacity=1){
- if(s<2||x+s*.65<-W/2||x-s*.65>W/2||y+s*.65<-H/2||y-s*.65>H/2)return;
- // Level of detail is local to each animal. No frame-wide dissolve. At
- // readable scales, the animal is composed of smaller swimming animals.
- let detail=words&&depth===0?smooth((s-62)/55):smooth((s-74)/85);
- if(depth>=2)detail=0;
+ if(s<2||x+s*.58<-W/2||x-s*.58>W/2||y+s*.58<-H/2||y-s*.58>H/2)return;
  const ink=sector%3===1?'copper':'ivory';
+ // At distant scales use the familiar swimmer. At near scales the strokes
+ // themselves consist of swimming turtles; never draw a giant blurred icon
+ // behind the detailed figure. The short handoff happens while still small.
+ const detail=depth>=3?0:smooth((s-82)/24);
  if(detail<1)sprite(x,y,s,a,ink,sector*.21,opacity*(1-detail));
  if(detail<=0)return;
- const layout=words&&depth===0?letters:points,co=Math.cos(a),si=Math.sin(a);
+ const layout=words&&depth===0?letters:points,co=Math.cos(a),si=Math.sin(a),ratio=words&&depth===0?.028:.047;
  for(let i=0;i<layout.length;i++){
-  const p=layout[i],px=p.x*s,py=p.y*s;
-  const xx=x+co*px-si*py,yy=y+si*px+co*py,ss=s*(words&&depth===0?.033:.068)*p.weight;
-  const aa=a+p.a+.13*Math.sin(clock*.55+i*.72),color=hash(i,sector+13)>.81?'copper':ink;
-  if(ss>135&&depth<2&&!words)figure(xx,yy,ss,aa,sector,depth+1,opacity*detail);
-  else sprite(xx,yy,ss,aa,color,hash(i,sector+19),opacity*detail*.94);
+  const p=layout[i],w=.0024*Math.sin(clock*.65+i*.72),px=(p.x+w)*s,py=(p.y+w*.6)*s;
+  const xx=x+co*px-si*py,yy=y+si*px+co*py,ss=s*ratio*p.weight;
+  const aa=a+p.a+.12*Math.sin(clock*.55+i*.72),color=hash(i,sector+13)>.88?'copper':ink;
+  if(ss>82&&depth<3&&!words)figure(xx,yy,ss,aa,sector,depth+1,opacity*detail);
+  else sprite(xx,yy,ss,aa,color,hash(i,sector+19),opacity*detail);
  }
 }
 function pos(r,a){return [r*Math.cos(a),r*Math.sin(a)]}
 function visible(x,y,s){return x+s>-W/2&&x-s<W/2&&y+s>-H/2&&y-s<H/2}
-function scenery(r,a,sector){
- const ang=a+TAU/6,[x,y]=pos(r*.78,ang),s=r*.30;
- if(s>9&&visible(x,y,s)){
-  const p=villages[sector%villages.length];q.save();q.translate(x,y);q.rotate(a*.40);q.globalAlpha=.82;q.drawImage(p.im,-s/2,-s*.30,s,s*.60);q.restore();
+let t=0;
+function prepareRelief(im,k){
+ const gw=84,gh=Math.round(gw*im.height/im.width),mask=document.createElement('canvas'),mc=mask.getContext('2d');mask.width=gw;mask.height=gh;
+ // Average RGBA per tile once, so the dither actually depicts the local ink, including the buildings.
+ mc.drawImage(im,0,0,gw,gh);let pixels=mc.getImageData(0,0,gw,gh).data,cells=[];
+ for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){let n=(j*gw+i)*4,alpha=pixels[n+3]/255;if(alpha<.035)continue;let l=(pixels[n]*.30+pixels[n+1]*.59+pixels[n+2]*.11)/255;cells.push({i,j,u:(i+.5)/gw,v:(j+.5)/gh,rank:hash(i+k*137,j+k*31),a:alpha,l});}
+ const tile=document.createElement('canvas');tile.width=im.width;tile.height=im.height;
+ return {im,cells,gw,gh,mask,mc,maskData:mc.createImageData(gw,gh),tile,tc:tile.getContext('2d'),last:-100};
+}
+function litRelief(o,x,y,w,h,alpha,phase,ctx,refresh=true){
+ if(!o.tile)Object.assign(o,prepareRelief(o.im,Math.floor(phase*100)));
+ // A smoothly changing two-dimensional bloom field, not a left/right wipe or a checkerboard.
+ if(refresh&&t-o.last>.065){o.last=t;let {im,cells,gw,gh,mask,mc,maskData,tile,tc}=o;let clock=t*.43+phase;let data=maskData.data;data.fill(0);
+ let cx1=.50+.34*Math.sin(clock*.71),cy1=.49+.30*Math.cos(clock*.92),cx2=.52+.32*Math.cos(clock*.53+2.2),cy2=.46+.31*Math.sin(clock*.80+1.8);
+ let spread=.13+.095*(.5+.5*Math.sin(clock*.87+1.4)),spread2=spread*spread,bloomWidth2=(.14+.045*Math.cos(clock))**2;let waveLocal=0.30*Math.sin(t*.43+phase),warmLocal=0.22*(.5+.5*Math.sin(t*.36+phase)),waveBloom=.10*Math.tanh(waveLocal),waveLight=.23*Math.max(0,waveLocal);
+ for(let cell of cells){let {i,j,u,v,rank,a,l}=cell;let g1=Math.exp(-((u-cx1)**2+(v-cy1)**2*.70)/spread2);let g2=Math.exp(-((u-cx2)**2+(v-cy2)**2*.65)/bloomWidth2);let curl=.5+.5*Math.sin(u*12+v*8+clock+1.5*Math.sin(v*7-clock*.4));let bloom=smooth((Math.max(g1,g2*.88)+.13*curl+waveBloom+.13*warmLocal-.25)/.52);cell.bloom=bloom;let id=(j*gw+i)*4;data[id+3]=Math.round(255*bloom*.84);}
+ mc.putImageData(maskData,0,0);tc.clearRect(0,0,tile.width,tile.height);tc.globalCompositeOperation='source-over';tc.globalAlpha=1;tc.drawImage(im,0,0);tc.globalCompositeOperation='destination-out';tc.imageSmoothingEnabled=true;tc.drawImage(mask,0,0,tile.width,tile.height);tc.globalCompositeOperation='source-over';
+ let cw=tile.width/gw,ch=tile.height/gh;for(let cell of cells){let {i,j,u,v,rank,a,l,bloom}=cell;if(bloom<.08)continue;let light=clamp(.30+.37*l+waveLight+.25*warmLocal+.17*Math.sin(clock+u*8-v*7),0,1);let density=a*(.16+.46*l+.22*light)*bloom;if(rank>density)continue;tc.globalAlpha=clamp((.27+.48*l+.18*light)*bloom,0,.88);tc.fillStyle=o.shore?(light>.62?'#d7b17e':'#b78653'):(light>.58?'#e5cfaa':'#d59a65');let x0=Math.round(i*cw),y0=Math.round(j*ch);tc.fillRect(x0,y0,Math.round((i+1)*cw)-x0,Math.round((j+1)*ch)-y0);}tc.globalAlpha=1;
  }
- const ca=ang-.18+Math.sin(clock*.09+sector)*.025,[cx,cy]=pos(r*1.07,ca),w=r*.45;
- if(w>10&&visible(cx,cy,w)){
-  q.save();q.translate(cx,cy);q.rotate(a*.25);q.globalAlpha=.48+.10*Math.sin(clock*.10+sector);q.drawImage(clouds[sector%2],-w/2,-w*.265,w,w*.53);q.restore();
+ ctx.globalAlpha=alpha;ctx.drawImage(o.tile,x,y,w,h);ctx.globalAlpha=1;
+}
+
+function inkPlates(o,k){
+ const frames=[];for(let i=0;i<4;i++){
+ t=i*4.2;o.last=-100;let c=surface(o.im.width,o.im.height),q=c.getContext('2d');litRelief(o,0,0,c.width,c.height,1,k*.19,q,true);frames.push(c);
+ }return frames;
+}
+function paintInk(q,plates,x,y,w,h,opacity,clock){
+ let p=mod(clock*.065,plates.length),i=Math.floor(p),a=smooth(p-i);
+ q.globalAlpha=opacity*(1-a);q.drawImage(plates[i],x,y,w,h);
+ q.globalAlpha=opacity*a;q.drawImage(plates[(i+1)%plates.length],x,y,w,h);q.globalAlpha=1;
+}
+
+
+function landscape(phase){
+ const min=Math.min(W,H), mobile=W<600,turn=phase*TAU,breath=Math.sin(turn),sway=Math.cos(turn);
+ sceneStats.islands=0;sceneStats.clouds=0;
+ const positions=mobile?[[.07,.22],[.91,.76]]:[[.12,.22],[.87,.20],[.15,.81],[.88,.79]];
+ for(let i=0;i<positions.length;i++){
+  const [u,v]=positions[i],x=(u-.5)*W+min*.023*Math.sin(turn+i),y=(v-.5)*H+min*.020*Math.cos(turn+i*1.8);
+  const width=min*(mobile?.36:.33)*(1+.095*Math.sin(turn+i*.9)),height=width*250/420,p=villages[i%villages.length];
+  q.save();q.translate(x,y);
+  const rim=p.shore;for(let b=0;b<3;b++){const f=1.04+b*.072;q.beginPath();for(let j=0;j<rim.length;j++){if(hash(j+i*11,b+4)<.24)continue;const a=rim[j],z=rim[(j+1)%rim.length];q.moveTo((a[0]-210)*width/420*f,(a[1]-125)*height/250*f);q.lineTo((z[0]-210)*width/420*f,(z[1]-125)*height/250*f);}q.strokeStyle='rgba(218,171,111,'+(.24-b*.05)+')';q.lineWidth=.85;q.stroke();}
+  paintInk(q,p.plates,-width/2,-height/2,width,height,.95,clock+i*3+breath*2);q.restore();sceneStats.islands++;
+ }
+ const lanes=mobile?[.13,.38,.86]:[.11,.34,.70,.90,.47];
+ for(let i=0;i<lanes.length;i++){
+  const width=clamp(W*(mobile?.46:.19+.045*hash(i,12)),135,370),height=width*134/252;
+  const x=mod(hash(i+8,19)*W+clock*(4.2+i*.3)+width+min*.065*Math.sin(turn+i),W+2*width)-width-W/2;
+  const y=(lanes[i]-.5)*H+min*.023*Math.cos(clock*.15+i+turn);
+  if(x+width/2<-W/2||x-width/2>W/2)continue;
+  paintInk(q,clouds[i%clouds.length],x-width/2,y-height/2,width,height,.74+.12*hash(i,7),clock+i*4+sway*2);sceneStats.clouds++;
  }
 }
+// The scenery is a broad landscape rather than tiny ornaments on the spiral.
+// Its parallax is periodic under the same camera cycle, but it stays readable.
 function band(r,a){
- for(let k=0;k<3;k++)scenery(r,a+k*TAU/3,k);
+
  // Three spiral arms, with smaller free swimmers following the same
  // similarity orbit. These are actual turtles, not rings or glyphs.
  for(let k=0;k<3;k++){
@@ -134,39 +180,42 @@ function draw(){
  // 1 every band maps exactly onto its neighbor at phase 0.
  const phase=mod(z,1);
  if(gl&&program){gl.viewport(0,0,water.width,water.height);gl.useProgram(program);gl.uniform2f(uniforms.res,water.width,water.height);gl.uniform1f(uniforms.phase,phase);gl.uniform1f(uniforms.time,clock);gl.drawArrays(gl.TRIANGLES,0,3)}
- q.setTransform(D,0,0,D,canvas.width/2,canvas.height/2);q.clearRect(-W/2-1,-H/2-1,W+2,H+2);q.imageSmoothingQuality='high';
+ q.setTransform(D,0,0,D,canvas.width/2,canvas.height/2);q.clearRect(-W/2-1,-H/2-1,W+2,H+2);q.imageSmoothingQuality='high';landscape(phase);
  const radius=Math.hypot(W,H)/2;
  for(let n=-8;n<=5;n++){
   const e=n+phase,r=base*Math.pow(L,e);
-  if(r<6||r>radius*3.8)continue;
+  if(r<7||r>radius*3.2)continue;
   band(r,-.48+e*TURN);
  }
  renderCount++;
  const magnification=Math.pow(L,clamp(z,-50,50));sizeLabel.textContent=Math.abs(z)>8?L.toFixed(2)+' ^ '+z.toFixed(1):magnification.toPrecision(3)+' ×';
 }
-function active(){return Math.abs(target-z)>.0004||drift}
+function active(){return !!zoomMove||Math.abs(target-z)>.0004||drift}
 function schedule(){if(!raf&&ready&&!document.hidden)raf=requestAnimationFrame(tick)}
 function tick(now){raf=0;if(!ready||document.hidden)return;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;
- if(drift&&!paused)target+=dt*.125;
- const moving=active();if(motion.matches)z=target;else z+=(target-z)*(1-Math.exp(-dt*11));
- if(Math.abs(target-z)<.0004)z=target;
+ if(drift&&!paused){target+=dt*.155;zoomMove=null;}
+ const moving=active();
+ if(motion.matches){z=target;zoomMove=null;}
+ else if(zoomMove){const p=clamp((now-zoomMove.start)/zoomMove.duration,0,1);z=zoomMove.from+(target-zoomMove.from)*(p*p*(3-2*p));if(p===1)zoomMove=null;}
+ else z+=(target-z)*(1-Math.exp(-dt*24));
+ if(!zoomMove&&Math.abs(target-z)<.0004)z=target;
  if(!paused&&!motion.matches)clock+=dt;
  if(moving||now-lastDraw>40){draw();lastDraw=now}
  if(active()||(!paused&&!motion.matches))schedule();
 }
-function move(d){target+=d;if(motion.matches){z=target;draw()}schedule()}
+function move(d,button=false){target+=d;if(motion.matches){z=target;zoomMove=null;draw()}else zoomMove=button?{from:z,start:performance.now(),duration:440}:null;schedule()}
 stage.addEventListener('wheel',e=>{e.preventDefault();move(-clamp(e.deltaY,-180,180)*.0027)},{passive:false});
 let pinch=0;stage.addEventListener('touchstart',e=>{if(e.touches.length===2)pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)},{passive:true});
 stage.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinch){e.preventDefault();let d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(d>0){move(Math.log(d/pinch)/Math.log(L));pinch=d}}},{passive:false});stage.addEventListener('touchend',()=>pinch=0);
-document.querySelector('#in').onclick=()=>move(.72);document.querySelector('#out').onclick=()=>move(-.72);
+document.querySelector('#in').onclick=()=>move(.76,true);document.querySelector('#out').onclick=()=>move(-.76,true);
 document.querySelector('#drift').onclick=e=>{if(motion.matches)return;drift=!drift;paused=false;e.target.setAttribute('aria-pressed',String(drift));document.querySelector('#pause').setAttribute('aria-pressed','false');document.querySelector('#pause').textContent='Pause';schedule()};
 document.querySelector('#pause').onclick=e=>{paused=!paused;if(paused){drift=false;document.querySelector('#drift').setAttribute('aria-pressed','false')}e.target.setAttribute('aria-pressed',String(paused));e.target.textContent=paused?'Resume':'Pause';schedule()};
-document.querySelector('#reset').onclick=()=>{target=0;if(motion.matches){z=0;draw()}schedule()};
+document.querySelector('#reset').onclick=()=>{target=0;zoomMove=motion.matches?null:{from:z,start:performance.now(),duration:440};if(motion.matches){z=0;draw()}schedule()};
 document.querySelector('#form').onclick=e=>{words=!words;e.target.setAttribute('aria-pressed',String(words));e.target.textContent=words?'Turtles':'Words';draw();schedule()};
 document.addEventListener('keydown',e=>{if(/BUTTON|INPUT|A/.test(e.target.tagName))return;if(['+','=','ArrowUp'].includes(e.key)){e.preventDefault();move(.5)}if(['-','ArrowDown'].includes(e.key)){e.preventDefault();move(-.5)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;last=0}else schedule()});
 addEventListener('resize',resize);motion.addEventListener('change',()=>{if(motion.matches){drift=false;z=target;draw()}schedule()});
-window.scaleStudy={get zoom(){return z},get target(){return target},get frames(){return renderCount},get ready(){return ready},get constituents(){return points.length},get renderer(){return program?'WebGL + Canvas':'Canvas'},setZoom(v){z=target=v;draw()},get phase(){return mod(z,1)}};
-resize();initWater();Promise.all(['ivory','copper'].map(load)).then(()=>{buildFigure();for(const k of [2,4,7])villages.push(makeSettlement(k));for(const k of [11,13])clouds.push(makeRelief(k,true).im);ready=true;status.hidden=true;draw();schedule()}).catch(e=>{console.error(e);status.textContent='Unable to load the original artwork.'});
+window.scaleStudy={get zoom(){return z},get target(){return target},get frames(){return renderCount},get ready(){return ready},get constituents(){return points.length},get scenery(){return {...sceneStats}},get renderer(){return program?'WebGL + Canvas':'Canvas'},setZoom(v){zoomMove=null;z=target=v;draw()},get phase(){return mod(z,1)}};
+resize();initWater();Promise.all(['ivory','copper'].map(load)).then(()=>{buildFigure();for(const k of [2,4,7,9]){const o=makeSettlement(k);o.plates=inkPlates(o,k);villages.push(o);}for(const k of [11,13])clouds.push(inkPlates(makeRelief(k,true),k));ready=true;status.hidden=true;draw();schedule()}).catch(e=>{console.error(e);status.textContent='Unable to load the original artwork.'});
 })();
 </script></body></html>
