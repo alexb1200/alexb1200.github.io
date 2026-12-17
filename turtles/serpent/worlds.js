@@ -359,87 +359,127 @@ function disk(q,im,r,desert=false){
 // One anatomical drawing from the original 128px swimming atlas, at every
 // scale. The child occupies only the *inner scutes* of that same shell.
 // Coordinates are in the original turtle's image space (head to the right).
+// The original little swimmer is the reference drawing. No replacement body
+// is ever drawn ON TOP of it. At high magnification one cohesive engraved
+// version replaces the raster image; every child lives inside its inner shell.
 function turtleShellCenter(b){
  const offset=-4*b.s/128,c=Math.cos(b.angle),d=Math.sin(b.angle);
  return {x:b.x+c*offset,y:b.y+d*offset};
 }
-function drawTurtleBase(q,b){
- const im=images[b.ink||'ivory'];if(!im)return;
- q.save();q.translate(b.x,b.y);q.rotate(b.angle);q.globalAlpha=b.alpha??1;
- q.drawImage(im,((b.frame||0)%16)*128,0,128,128,-b.s/2,-b.s/2,b.s,b.s);q.restore();
+function drawTurtleBase(q,b,alpha=1){
+ const im=images[b.ink||'ivory'];if(!im||alpha<=0)return;
+ q.save();q.translate(b.x,b.y);q.rotate(b.angle);q.globalAlpha=(b.alpha??1)*alpha;
+ q.drawImage(im,mod(b.frame||0,16)*128,0,128,128,-b.s/2,-b.s/2,b.s,b.s);q.restore();
 }
 function shellWorld(q,b,worldImage,r,alpha){
  if(!worldImage||alpha<.001)return;
  const c=turtleShellCenter(b),unit=portalScale(r),w=W*unit,h=H*unit;
- q.save();q.globalAlpha=alpha;
- // Clip follows the rotating oval shell; the child scene itself keeps its
- // own upright camera, making the final fullscreen image pixel-coherent.
+ q.save();q.globalAlpha=alpha*(b.alpha??1);
+ // The portal follows the INNER shell, not an unrelated circular disc.
  q.translate(b.x,b.y);q.rotate(b.angle);q.beginPath();
- q.ellipse(-4*b.s/128,0,b.s*.222,b.s*.191,0,0,TAU);q.clip();
+ q.ellipse(-4*b.s/128,0,b.s*.215,b.s*.19,0,0,TAU);q.clip();
  q.rotate(-b.angle);q.translate(-b.x,-b.y);
  const margin=worldImage.margin;
- q.fillStyle='#3c2a1c';q.fillRect(c.x-b.s*.26,c.y-b.s*.26,b.s*.52,b.s*.52);
+ q.fillStyle='#3c2a1c';q.fillRect(c.x-b.s*.28,c.y-b.s*.28,b.s*.56,b.s*.56);
  if(margin){
-  const cols=Math.min(5,Math.ceil(b.s*.26/w)),rows=Math.min(5,Math.ceil(b.s*.26/h));
+  const cols=Math.min(5,Math.ceil(b.s*.27/Math.max(w,1))),rows=Math.min(5,Math.ceil(b.s*.27/Math.max(h,1)));
   for(let j=-rows;j<=rows;j++)for(let i=-cols;i<=cols;i++){
-   if(!i&&!j)continue;q.save();q.translate(c.x+i*w,c.y+j*h);
-   q.scale(i%2?-1:1,j%2?-1:1);q.drawImage(margin,-w/2,-h/2,w,h);q.restore();
+   if(i===0&&j===0)continue;
+   q.save();q.translate(c.x+i*w,c.y+j*h);q.scale(i%2?-1:1,j%2?-1:1);
+   q.drawImage(margin,-w/2,-h/2,w,h);q.restore();
   }
  }
  q.drawImage(worldImage,c.x-w/2,c.y-h/2,w,h);q.restore();
 }
-function turtleDetail(q,b,cameraScale=1,strength=1){
- const screen=b.s*cameraScale;
- const opacity=smooth((screen-76)/120)*strength;
- if(opacity<.002)return;
- const copper=b.ink==='copper',ink=copper?'#d89b69':'#eed9b2',shadow='#46311f';
- q.save();q.translate(b.x,b.y);q.rotate(b.angle);q.scale(b.s/128,b.s/128);q.globalAlpha=(b.alpha??1)*opacity;
- q.strokeStyle=shadow;q.lineWidth=3.6;q.lineCap='round';q.lineJoin='round';
- // All four flippers and the face retain the original sprite proportions.
- const flap=(x,y,k,h)=>{
-  q.beginPath();q.moveTo(x,y);q.bezierCurveTo(x-7,y+13*k,x-16,y+27*k,x-27,y+33*k);
-  q.quadraticCurveTo(x-32,y+28*k,x-22,y+14*k);q.quadraticCurveTo(x-12,y+3*k,x,y);q.closePath();
-  q.fillStyle=shadow;q.fill();q.strokeStyle=ink;q.lineWidth=2.1;q.stroke();
-  q.beginPath();q.moveTo(x-7,y+9*k);q.quadraticCurveTo(x-16,y+16*k,x-23,y+27*k);q.lineWidth=.8;q.strokeStyle='rgba(223,185,131,.58)';q.stroke();
+// All strokes have controlled physical width. Unlike the old renderer, a
+// 700px turtle does not produce 25px outlines or duplicate limbs.
+function drawEngravedTurtle(q,b,screen,childImage=null,portalAlpha=0,portalRadius=0){
+ const ink=b.ink==='copper'?'#d99e70':'#ead0a5',bright=b.ink==='copper'?'#ecb781':'#f2dfbb';
+ const dark='#37271c',shade='#553b2a',line=px=>128*px/Math.max(screen,1);
+ q.save();q.translate(b.x,b.y);q.rotate(b.angle);q.scale(b.s/128,b.s/128);
+ q.globalAlpha=b.alpha??1;q.lineJoin='round';q.lineCap='round';
+ const fin=(back,up)=>{
+  const k=up?-1:1,anchor=back?-25:24;
+  q.beginPath();
+  if(back){
+   q.moveTo(anchor,16*k);
+   q.bezierCurveTo(-31,22*k,-42,37*k,-50,39*k);
+   q.quadraticCurveTo(-57,37*k,-52,30*k);
+   q.bezierCurveTo(-48,24*k,-42,13*k,-32,14*k);
+  }else{
+   q.moveTo(anchor,14*k);
+   q.bezierCurveTo(20,20*k,25,32*k,28,39*k);
+   q.quadraticCurveTo(27,47*k,19,42*k);
+   q.bezierCurveTo(12,35*k,7,22*k,12,16*k);
+  }
+  q.closePath();q.fillStyle=dark;q.fill();q.strokeStyle=ink;q.lineWidth=line(2.0);q.stroke();
+  q.strokeStyle='rgba(211,168,114,.54)';q.lineWidth=line(.8);q.beginPath();
+  if(back){q.moveTo(-32,19*k);q.quadraticCurveTo(-40,28*k,-48,35*k);}
+  else{q.moveTo(19,19*k);q.quadraticCurveTo(20,29*k,24,38*k);}
+  q.stroke();
  };
- flap(-29,-19,-1,0);flap(27,-19,-1,1);flap(-29,19,1,2);flap(27,19,1,3);
- q.beginPath();q.moveTo(-39,-7);q.lineTo(-55,0);q.lineTo(-39,7);q.closePath();q.fillStyle=shadow;q.fill();q.strokeStyle=ink;q.lineWidth=2;q.stroke();
- q.beginPath();q.ellipse(43,0,13,14,0,0,TAU);q.fillStyle=shadow;q.fill();q.strokeStyle=ink;q.lineWidth=2.8;q.stroke();
- q.beginPath();q.arc(49,-2,2.1,0,TAU);q.fillStyle=ink;q.fill();
- q.beginPath();q.arc(49,-2,.85,0,TAU);q.fillStyle=shadow;q.fill();
- // Outer shell is the same oval in every view, including the shell portal.
- q.beginPath();q.ellipse(-4,0,37,34,0,0,TAU);q.strokeStyle=ink;q.lineWidth=3.3;q.stroke();
- q.beginPath();q.ellipse(-4,0,29,27,0,0,TAU);q.strokeStyle=ink;q.lineWidth=1.9;q.stroke();
- // The plate division lines remain over the live ocean. The original turtle
- // never turns into a different icon when its shell becomes a window.
- q.beginPath();q.moveTo(-29,-13);q.lineTo(-18,-24);q.lineTo(9,-24);q.lineTo(22,-12);
- q.moveTo(-29,13);q.lineTo(-18,24);q.lineTo(9,24);q.lineTo(22,12);
- q.moveTo(-29,-13);q.lineTo(-23,0);q.lineTo(-29,13);
- q.moveTo(22,-12);q.lineTo(27,0);q.lineTo(22,12);
- q.moveTo(-18,-24);q.lineTo(-12,-12);q.lineTo(6,-12);q.lineTo(9,-24);
- q.moveTo(-18,24);q.lineTo(-12,12);q.lineTo(6,12);q.lineTo(9,24);
- q.moveTo(-12,-12);q.lineTo(-19,0);q.lineTo(-12,12);q.lineTo(6,12);q.lineTo(15,0);q.lineTo(6,-12);q.closePath();
- q.strokeStyle=ink;q.lineWidth=1.35;q.stroke();
- // Fine directional engraving adds detail at high magnification without
- // replacing the familiar chubby outline with the unrelated giant art.
- q.strokeStyle='rgba(239,202,153,.42)';q.lineWidth=.55;
- for(let i=0;i<18;i++){
-  const x=-26+i*2.8,edge=Math.sqrt(Math.max(0,1-((x+4)/31)**2)),y=20*edge;
-  q.beginPath();q.moveTo(x,-y*.79);q.lineTo(x+2.8,-y*.51);q.moveTo(x,y*.79);q.lineTo(x+2.8,y*.51);q.stroke();
+ fin(true,true);fin(true,false);fin(false,true);fin(false,false);
+ q.beginPath();q.moveTo(-35,-4);q.lineTo(-53,0);q.lineTo(-35,4);q.closePath();
+ q.fillStyle=dark;q.fill();q.strokeStyle=ink;q.lineWidth=line(1.5);q.stroke();
+ // A single dark shell connects the four fins.
+ q.beginPath();q.ellipse(-4,0,38,31,0,0,TAU);
+ q.fillStyle=dark;q.fill();q.strokeStyle=ink;q.lineWidth=line(2.6);q.stroke();
+ q.restore();
+ if(portalAlpha>.001&&portalRadius>0)shellWorld(q,b,childImage,portalRadius,portalAlpha);
+ q.save();q.translate(b.x,b.y);q.rotate(b.angle);q.scale(b.s/128,b.s/128);
+ q.globalAlpha=b.alpha??1;q.lineJoin='round';q.lineCap='round';
+ // Hairline scutes are transparent over the live ocean. The shell remains a
+ // shell without placing a huge ivory hexagon on top of a tiny child picture.
+ q.strokeStyle=bright;q.lineWidth=line(1.35);
+ q.beginPath();q.ellipse(-4,0,32,26,0,0,TAU);q.stroke();
+ q.strokeStyle='rgba(235,196,141,.44)';q.lineWidth=line(.85);
+ q.beginPath();
+ q.moveTo(-26,-13);q.lineTo(-15,-22);q.lineTo(7,-22);q.lineTo(18,-12);
+ q.moveTo(-26,13);q.lineTo(-15,22);q.lineTo(7,22);q.lineTo(18,12);
+ q.moveTo(-26,-13);q.lineTo(-19,0);q.lineTo(-26,13);
+ q.moveTo(18,-12);q.lineTo(24,0);q.lineTo(18,12);
+ q.moveTo(-15,-22);q.lineTo(-10,-10);q.lineTo(5,-10);q.lineTo(7,-22);
+ q.moveTo(-15,22);q.lineTo(-10,10);q.lineTo(5,10);q.lineTo(7,22);
+ q.moveTo(-10,-10);q.lineTo(-16,0);q.lineTo(-10,10);q.lineTo(5,10);q.lineTo(13,0);q.lineTo(5,-10);q.closePath();q.stroke();
+ // Slight engraved line direction and pinpricks appear only up close.
+ const stipple=smooth((screen-160)/320);
+ if(stipple>.01){
+  q.globalAlpha=(b.alpha??1)*stipple*.28;
+  q.strokeStyle=bright;q.lineWidth=line(.6);
+  for(let i=0;i<35;i++){
+   const xx=-27+i*1.4,edge=Math.sqrt(Math.max(0,1-((xx+4)/30)**2)),y=22*edge;
+   q.beginPath();q.moveTo(xx,-y*.91);q.lineTo(xx+1.35,-y*.75);
+   q.moveTo(xx,y*.91);q.lineTo(xx+1.35,y*.75);q.stroke();
+  }
+  q.globalAlpha=b.alpha??1;
  }
+ // The head remains small and attached, as in the original swimming sprite.
+ q.beginPath();q.ellipse(43,0,11,11.5,0,0,TAU);q.fillStyle=dark;q.fill();
+ q.strokeStyle=ink;q.lineWidth=line(2.1);q.stroke();
+ q.beginPath();q.arc(49,-2,1.7,0,TAU);q.fillStyle=bright;q.fill();
+ q.beginPath();q.arc(49,-2,.72,0,TAU);q.fillStyle=dark;q.fill();
  q.restore();
 }
-function largeTurtle(q,p,im,desert=false,detail=true){
- // The enclosing turtle is now the same animal as the swimming sprite,
- // rendered with vector-level engraved detail rather than a replacement icon.
- const s=p.r/.165;
- const theta=p.angle||0;
- const b={x:p.x+Math.cos(theta)*s*.03125,y:p.y+Math.sin(theta)*s*.03125,s,angle:theta,frame:Math.floor(mod(clock*.64,1)*16),ink:'ivory',alpha:1};
- drawTurtleBase(q,b);
- shellWorld(q,b,im,p.r,1);
- if(detail)turtleDetail(q,b,1,1);
+function renderTurtle(q,b,cameraScale=1,childImage=null,portalAlpha=0,portalRadius=0){
+ const screen=b.s*cameraScale;
+ const engraving=smooth((screen-88)/145);
+ // The sprite and engraving are ALTERNATIVES, never overlapping at full
+ // strength. The body and shell use identical coordinates in both regimes.
+ if(engraving<.999)drawTurtleBase(q,b,1-engraving);
+ if(engraving>.001){
+  q.save();q.globalAlpha=(q.globalAlpha??1)*engraving;
+  drawEngravedTurtle(q,b,screen,childImage,portalAlpha,portalRadius);
+  q.restore();
+ }else if(portalAlpha>.001&&childImage){
+  shellWorld(q,b,childImage,portalRadius,portalAlpha);
+ }
 }
-
+function largeTurtle(q,p,im,desert=false,detail=true){
+ const s=p.r/.165,theta=p.angle||0;
+ const b={x:p.x+Math.cos(theta)*s*.03125,y:p.y+Math.sin(theta)*s*.03125,s,
+  angle:theta,frame:Math.floor(mod(clock*.64,1)*16),ink:'ivory',alpha:1};
+ renderTurtle(q,b,1,im,1,p.r);
+}
 function proofFor(n,key){
  const attached=n.children.get(String(key));if(attached?.thumb)return attached.thumb;
  const t=attached||template(n.depth+1,slotFor(key)),id=t.kind+'|'+t.form+'|'+t.desert+'|'+W+'x'+H;
@@ -568,14 +608,9 @@ function paintPortal(a,q,p,scale,childImage){
   else largeTurtle(q,p,childImage,a.child.desert,true);
   return;
  }
- const b=p.sprite;
- drawTurtleBase(q,b);
- // The shell's actual inner oval opens into the living child. Neither the
- // head nor the flippers change shape. Its scutes remain visible on top.
- const screen=b.s*scale;
- const alpha=smooth((screen-b.s)/Math.max(70,150-b.s));
- if(alpha>.001)shellWorld(q,b,childImage,p.r,alpha*(b.alpha??1));
- turtleDetail(q,b,scale,alpha);
+ const b=p.sprite,screen=b.s*scale;
+ const alpha=smooth((screen-b.s)/Math.max(70,155-b.s));
+ renderTurtle(q,b,scale,childImage,alpha,p.r);
 }
 function begin(parent,child,key,direction){
  if(transition||!ready||key===null)return;
@@ -649,7 +684,7 @@ function drawTransition(now){
  // one continuous camera through the real shell instead of swapping images.
  const cameraEase=v=>{if(v<.11)return .025*smooth(v/.11);if(v<.54)return .025+.71*smooth((v-.11)/.43);if(v<.75)return .735+.185*smooth((v-.54)/.21);return .92+.08*smooth((v-.75)/.25);};
  const amount=cameraEase(a.direction==='in'?elapsed:1-elapsed);
- const p=transitionPortal(a.parent,a.key,clock)||a.initial,cam=cameraFor(p,amount);
+ const p=a.initial,cam=cameraFor(p,amount);
  // Render the living child first, then the parent. No screenshot magnification,
  // global crossfade, screen wipe, or animation pause during the move.
  const childImage=livePreview(a.child,clock,2,true);
