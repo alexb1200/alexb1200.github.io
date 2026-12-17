@@ -433,7 +433,8 @@ function largeTurtle(q,p,im,desert=false,detail=true){
  // The enclosing turtle is now the same animal as the swimming sprite,
  // rendered with vector-level engraved detail rather than a replacement icon.
  const s=p.r/.165;
- const b={x:p.x,y:p.y,s,angle:p.angle||0,frame:Math.floor(mod(clock*.64,1)*16),ink:'ivory',alpha:1};
+ const theta=p.angle||0;
+ const b={x:p.x+Math.cos(theta)*s*.03125,y:p.y+Math.sin(theta)*s*.03125,s,angle:theta,frame:Math.floor(mod(clock*.64,1)*16),ink:'ivory',alpha:1};
  drawTurtleBase(q,b);
  shellWorld(q,b,im,p.r,1);
  if(detail)turtleDetail(q,b,1,1);
