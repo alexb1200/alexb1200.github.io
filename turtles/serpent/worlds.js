@@ -17,7 +17,7 @@ function newWorld(depth,seed,kind='formation',form='hello',desert=false){
  return {id:sequence++,depth,seed:seed|0,kind,form,desert,parent:null,parentKey:null,children:new Map(),points:[],free:[],layout:null,thumb:null,scaleValue:0,scaleTarget:0,entry:null};
 }
 function rootWorld(){return newWorld(0,1021,'formation','hello',false);}
-function slotFor(key){return key==='center'?0:mod(Number(String(key).replace(/^s/,''))||0,forms.length);}
+function slotFor(key){if(key==='center')return 0;const str=String(key);if(str.startsWith('r:')){let h=0;for(let i=0;i<str.length;i++)h=Math.imul(h,31)+str.charCodeAt(i)|0;return mod(h,forms.length);}return mod(Number(str.replace(/^s/,''))||0,forms.length);}
 function childOf(parent,key){
  key=String(key);if(parent.children.has(key))return parent.children.get(key);
  const slot=slotFor(key),a=template(parent.depth+1,slot);
@@ -239,7 +239,7 @@ function makeSpiralPlate(){
   const u=(i+.5)/380,k=-.95+1.9*(j+.5)/16,p=spiralPoint(u,k);
   const light=.16+.31*Math.exp(-(((k+.24)/.52)**2));
   if(rank[(i%4)*4+j%4]/16>light)continue;
-  q.fillStyle='rgba(238,194,132,.35)';q.fillRect(p.x,p.y,.0035*p.r,.0035*p.r);
+  q.fillStyle='rgba(238,194,132,.48)';q.fillRect(p.x,p.y,.0044*p.r,.0044*p.r);
  }
  q.restore();
  line(-.995,'#d9b583',.005);line(.995,'#a77a50',.005);
@@ -293,8 +293,12 @@ function scaleSprites(n,t,visit,value=n.scaleValue){
   for(let i=0;i<76;i++)for(let j=0;j<3;j++){
    const u=(i+.5+(j%2)*.36)/76;
    const gap=Math.abs(u-.78);if(gap<.045&&j!==2)continue;
+   // Every tenth scale is a full-width turtle, like a larger shell in a
+   // repeating print. Reserve its neighbors to avoid layered icon clutter.
+   const motif=mod(i,10),large=motif===5&&gap>.055;
+   if(gap>.055&&(motif===4||motif===6||large&&j!==1))continue;
    const p=spiralPoint(u,(j-1)*.58),x=cx+r*(p.x*co-p.y*si),y=cy+r*(p.x*si+p.y*co);
-   const size=r*p.r*(j===1?.107:.083);
+   const size=r*p.r*(large?.225:j===1?.112:.087);
    const ink=j===2?'copper':'ivory',angle=p.angle+a+.11*Math.sin(t*.6+i*.37+j);
    figure(x,y,size,angle,ink,hash(i,j+17),0,alpha*(j===1?.96:.78),'r:'+id+':'+i+':'+j);
   }
@@ -535,7 +539,14 @@ function returnThroughShell(){
  const e=world.entry;
  if(e){
   // A return from the spiral restores the exact shell and camera phase.
-  if(e.parent.kind==='scale'){e.parent.scaleValue=e.phase;e.parent.scaleTarget=e.phase;}
+  if(e.parent.kind==='scale'){
+   if(e.parent===world&&!motion.matches){
+    const destination=world.scaleValue+mod(e.phase-world.scaleValue+.5,1)-.5;
+    const finish=()=>{e.parent.scaleValue=e.parent.scaleTarget=e.phase;begin(e.parent,e.child,e.key,'in');};
+    if(Math.abs(destination-world.scaleValue)>.008){world.scaleTarget=destination;scaleMove={n:world,from:world.scaleValue,to:destination,start:performance.now(),duration:310,finish};schedule();return;}
+    e.parent.scaleValue=e.parent.scaleTarget=e.phase;
+   }else e.parent.scaleValue=e.parent.scaleTarget=e.phase;
+  }
   if(e.direction==='in')begin(e.parent,world,e.key,'out');
   else begin(world,e.child,e.key,'in');
  }else if(world.parent)begin(world.parent,world,world.parentKey,'out');
@@ -574,7 +585,7 @@ function drawTransition(now){
  ctx.restore();
 }
 
-function updateControls(){zoomIn.disabled=zoomOut.disabled=!ready||!!transition;const isScale=world?.kind==='scale';document.querySelector('#dither-out').disabled=!ready||!!transition||!isScale;document.querySelector('#return-shell').disabled=!ready||!!transition||!world?.entry;document.querySelector('#scale-hint').textContent=isScale?'Scroll for infinite zoom · click a scale turtle to enter its shell':'Click a turtle to enter · pull back twice to find the serpent';wander.setAttribute('aria-pressed',String(auto));wander.textContent=auto?'Stop wandering':'Wander';pauseButton.setAttribute('aria-pressed',String(paused));pauseButton.textContent=paused?'Resume':'Pause';}
+function updateControls(){zoomIn.disabled=zoomOut.disabled=!ready||!!transition;const isScale=world?.kind==='scale';document.querySelector('#dither-out').disabled=!ready||!!transition||!isScale;document.querySelector('#outer-shell').hidden=!isScale;document.querySelector('#outer-shell').disabled=!ready||!!transition;document.querySelector('#return-shell').disabled=!ready||!!transition||!world?.entry;document.querySelector('#scale-hint').textContent=isScale?'Scroll for infinite zoom · click a scale turtle to enter its shell':'Click a turtle to enter · pull back twice to find the serpent';wander.setAttribute('aria-pressed',String(auto));wander.textContent=auto?'Stop wandering':'Wander';pauseButton.setAttribute('aria-pressed',String(paused));pauseButton.textContent=paused?'Resume':'Pause';}
 function drawHover(){if(!hover||transition||world.kind!=='formation')return;const p=pose(world,Number(hover),clock);if(!p)return;ctx.setTransform(D,0,0,D,0,0);ctx.beginPath();ctx.arc(p.x,p.y,p.s*.67,0,TAU);ctx.strokeStyle='rgba(240,202,143,.65)';ctx.lineWidth=1;ctx.stroke();}
 function resize(){
  let r=stage.getBoundingClientRect();W=Math.max(1,Math.round(r.width));H=Math.max(1,Math.round(r.height));D=Math.min(1.35,devicePixelRatio||1,1600/W,1000/H);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);const ratio=Math.min(.5,960/W,540/H);water.width=Math.max(1,Math.round(W*ratio));water.height=Math.max(1,Math.round(H*ratio));
@@ -608,7 +619,7 @@ function paintDitherStep(n,t,m,p){
 function advanceScale(now){
  const m=scaleMove;if(!m||m.n!==world){scaleMove=null;return false;}
  const p=clamp((now-m.start)/m.duration,0,1);world.scaleValue=lerp(m.from,m.to,smooth(p));
- if(p>=1){world.scaleValue=m.to;scaleMove=null;return false;}
+ if(p>=1){world.scaleValue=m.to;scaleMove=null;if(m.finish){m.finish();return true;}return false;}
  if(m.dither){paintDitherStep(world,clock,m,p);return true;}return false;
 }
 
@@ -621,11 +632,11 @@ function point(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,
 canvas.addEventListener('click',e=>{if(e.button===0)goIn(...point(e));});
 canvas.addEventListener('pointermove',e=>{if(!ready||transition||world.kind!=='formation')return;let [x,y]=point(e),k=chooseKey(world,x,y,clock),a=pose(world,Number(k),clock);hover=Math.hypot(a.x-x,a.y-y)<a.s*1.35?k:null;canvas.style.cursor=hover?'zoom-in':'default';});
 canvas.addEventListener('pointerleave',()=>{hover=null;});
-stage.addEventListener('wheel',e=>{e.preventDefault();if(!ready||transition||Math.abs(e.deltaY)<1)return;const now=performance.now();if(now-scrollAt<500)return;scrollAt=now;if(world.kind==='scale'){scrollAt=now-450;changeScale(clamp(-e.deltaY*.004,-.8,.8));}else if(e.deltaY>0)goOut();else goIn(...point(e));},{passive:false});
+stage.addEventListener('wheel',e=>{e.preventDefault();if(!ready||transition||Math.abs(e.deltaY)<1)return;const now=performance.now();if(now-scrollAt<500)return;scrollAt=now;if(world.kind==='scale'){scrollAt=now-500;changeScale(clamp(-e.deltaY*.004,-.8,.8));}else if(e.deltaY>0)goOut();else goIn(...point(e));},{passive:false});
 let pinch=null;stage.addEventListener('touchstart',e=>{if(e.touches.length===2){const [a,b]=e.touches;pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);}}, {passive:true});
 stage.addEventListener('touchmove',e=>{if(e.touches.length!==2||pinch===null)return;e.preventDefault();const [a,b]=e.touches,d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(Math.abs(d-pinch)>40&&!transition){let r=canvas.getBoundingClientRect();if(world.kind==='scale')changeScale(Math.log(d/pinch)/Math.log(L));else if(d>pinch)goIn((a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top);else goOut();pinch=null;}},{passive:false});
 stage.addEventListener('touchend',()=>{pinch=null;});
-zoomIn.addEventListener('click',()=>goIn());zoomOut.addEventListener('click',goOut);document.querySelector('#dither-out').addEventListener('click',()=>changeScale(-.83,true));document.querySelector('#return-shell').addEventListener('click',returnThroughShell);
+zoomIn.addEventListener('click',()=>goIn());zoomOut.addEventListener('click',goOut);document.querySelector('#dither-out').addEventListener('click',()=>changeScale(-.83,true));document.querySelector('#return-shell').addEventListener('click',returnThroughShell);document.querySelector('#outer-shell').addEventListener('click',()=>{if(!ready||transition||world.kind!=='scale')return;const parent=ancestorOf(world);begin(parent,world,world.parentKey,'out');});
 wander.addEventListener('click',()=>{auto=!auto;if(auto){paused=false;autoStep=0;autoAt=performance.now()+150;if(motion.matches){auto=false;setStatus('Automatic travel is off in reduced-motion mode.');}}updateControls();schedule();});
 pauseButton.addEventListener('click',()=>{paused=!paused;if(paused)auto=false;updateControls();if(paused&&!transition)stop();else schedule();});
 document.querySelector('#reset').addEventListener('click',()=>{transition=null;scaleMove=null;auto=false;paused=false;enter(root);render(world,clock,canvas,true);updateControls();schedule();});
@@ -635,7 +646,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else
 addEventListener('pagehide',()=>{hidden=true;stop();});addEventListener('pageshow',()=>{hidden=false;schedule();});
 motion.addEventListener('change',()=>{if(motion.matches){auto=false;if(transition)finishTransition();stop();updateControls();}else schedule();});
 new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(resize,120);}).observe(stage);
-window.turtles={get scale(){return world?.scaleValue},get scaleCount(){return scaleDraws},get recursiveFigures(){return scaleFigures},get scaleMoving(){return !!scaleMove},get scaleConstituents(){return scalePoints.length},setScale(v){if(world?.kind==='scale'){world.scaleValue=world.scaleTarget=v;scaleMove=null;render(world,clock,canvas,true);}},ditherOut:()=>changeScale(-.83,true),returnShell:returnThroughShell,get scenery(){return world?sceneryLayout(world).islands.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h})):[]},get portalLive(){return !!transition&&!!transition.child.full},get depth(){return world?.depth},get form(){return world?.form},get kind(){return world?.kind},get running(){return !!timer},get frames(){return frame},get renderer(){return program?'WebGL wash + Canvas sprites':'Canvas fallback'},get count(){return world?world.points.length+world.free.length:0},get transition(){return !!transition},zoomIn:goIn,zoomOut:goOut};
+window.turtles={get scale(){return world?.scaleValue},outerShell(){if(ready&&!transition&&world.kind==='scale'){const p=ancestorOf(world);begin(p,world,world.parentKey,'out');}},get scaleCount(){return scaleDraws},get recursiveFigures(){return scaleFigures},get scaleMoving(){return !!scaleMove},get scaleConstituents(){return scalePoints.length},setScale(v){if(world?.kind==='scale'){world.scaleValue=world.scaleTarget=v;scaleMove=null;render(world,clock,canvas,true);}},ditherOut:()=>changeScale(-.83,true),returnShell:returnThroughShell,get scenery(){return world?sceneryLayout(world).islands.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h})):[]},get portalLive(){return !!transition&&!!transition.child.full},get depth(){return world?.depth},get form(){return world?.form},get kind(){return world?.kind},get running(){return !!timer},get frames(){return frame},get renderer(){return program?'WebGL wash + Canvas sprites':'Canvas fallback'},get count(){return world?world.points.length+world.free.length:0},get transition(){return !!transition},zoomIn:goIn,zoomOut:goOut};
 updateControls();resize();initGL();setStatus('Loading the engraved plates…');
 Promise.all(Object.keys(ART_ASSETS).map(load)).then(()=>{buildScenery();makeShellPlate();snakeArt=makeSnake();buildScaleFigure();spiralPlate=makeSpiralPlate();root=rootWorld();enter(root);ready=true;updateControls();render(world,clock,canvas,true);schedule();}).catch(e=>{console.error(e);setStatus('The artwork could not be loaded. Refresh to try again.');});
 })();
